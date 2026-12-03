@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* read FDS slice files with fds_read_slice ([#12](https://github.com/Skitourer/fds-mcp-server/issues/12)) ([1f3b93f](https://github.com/Skitourer/fds-mcp-server/commit/1f3b93fe1bd6494d236daeac9cd2994184274588))
+
 ## [0.2.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.1.1...v0.2.0) (2026-12-03)
 
 
