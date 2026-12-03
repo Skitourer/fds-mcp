@@ -1,0 +1,17 @@
+
+ Fire Dynamics Simulator
+
+ Revision         : FDS-6.11.2-0-g8e4c2c4-release
+ Number of MPI Processes:  48
+
+ Job TITLE        : Large multi-mesh case
+ Job ID string    : big_case
+
+   Simulation End Time (s)            1200.0
+
+ Run Time Diagnostics
+
+ Time Step:     100, Simulation Time:      4.12 s, Step Size: 0.410E-01 s, Pressure Iterations: 3
+ Time Step:     200, Simulation Time:      8.31 s, Step Size: 0.419E-01 s, Pressure Iterations: 2
+
+STOP: FDS stopped by user (CHID: big_case)

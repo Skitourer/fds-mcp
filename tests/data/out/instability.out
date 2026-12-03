@@ -1,0 +1,17 @@
+
+ Fire Dynamics Simulator
+
+ Revision         : FDS-6.11.2-0-g8e4c2c4-release
+
+ Job TITLE        : Unstable case
+ Job ID string    : unstable_case
+
+   Simulation End Time (s)             300.0
+
+ Run Time Diagnostics
+
+       Time Step      200   December 3, 2026  11:02:10
+       Step Size:    0.410E-05 s, Total Time:      12.48 s
+       Maximum CFL Number    :  0.99E+00 on Mesh 1 at (12,4,30)
+
+ERROR(374): Numerical Instability - FDS stopped (CHID: unstable_case)
