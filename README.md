@@ -177,6 +177,10 @@ uv run poe check     # ruff, format, pyright strict, pytest + coverage (same as 
 ```
 
 - Architecture and conventions: [AGENTS.md](AGENTS.md); decisions: [docs/adr](docs/adr).
+- Tests that run a real FDS (`fds` marker) are skipped unless FDS is found
+  (`FDS_EXECUTABLE` or `fds` on the PATH): `uv run pytest -m fds`. In CI they run in the
+  `FDS (Linux)` job, inside the `openbcl/fds` Docker image
+  ([ADR 0005](docs/adr/0005-real-fds-in-ci-with-docker.md)).
 - Test data (FDS verification and validation cases, NIST public domain):
   [tests/data/README.md](tests/data/README.md).
 - New FDS release: `uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z`.
