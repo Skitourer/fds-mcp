@@ -1,0 +1,19 @@
+# Test data
+
+## Provenance
+
+| Folder | Source | Version |
+|---|---|---|
+| `inputs/Fires/`, `inputs/Flowfields/` | all `.fds` of `Verification/Fires` and `Verification/Flowfields`, [firemodels/fds](https://github.com/firemodels/fds) | tag `FDS-6.11.2` (8e4c2c4) |
+| `inputs/Validation/` | `Validation/FM_Burner/FDS_Input_Files/FM_15cm_Burner_C3H8_2cm.fds` and `Validation/ATF_Corridors/FDS_Input_Files/ATF_Corridors_050_kW.fds`, same repository | tag `FDS-6.11.2` |
+| `results/` | real FDS outputs (`_hrr.csv`, `_devc.csv`) of those two validation cases, [firemodels/out](https://github.com/firemodels/out) (`FM_Burner/`, `ATF_Corridors/`); the `_git.txt` files give the FDS build that produced them | out@3ab71ad |
+| `out/` | **synthetic** `.out` files written for this project, following the formats of FDS `Source/dump.f90` and `Source/main.f90` and the example in the FDS User Guide ("Diagnostic Output"); no real `.out` file is published in the FDS repositories | – |
+
+Files are copied unmodified.
+
+## Licence
+
+The FDS files are NIST software and data, not subject to copyright protection in the
+United States (public domain), distributed under the NIST notice reproduced in
+[`LICENSE-NIST.md`](LICENSE-NIST.md). Source: National Institute of Standards and
+Technology (NIST), Fire Dynamics Simulator.

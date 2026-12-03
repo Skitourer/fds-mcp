@@ -1,0 +1,126 @@
+"""FastMCP server for Fire Dynamics Simulator: stdio (default) or streamable HTTP."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+from mcp.server.fastmcp import FastMCP
+
+from .config import Settings
+from .http import TOKEN_ENV, check_token, run_http
+from .tools import register_tools
+
+WORKSPACE_ENV = "FDS_MCP_WORKSPACE"
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+INSTRUCTIONS = (
+    "Tools for Fire Dynamics Simulator (FDS, NIST): validate and summarise .fds input "
+    "files, read CHID_hrr.csv / CHID_devc.csv results. Usual order: "
+    "fds_validate_input, fds_summarize_input, then fds_read_results after a run. "
+    "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
+    "best_practices, common_errors, outputs). Relative paths are resolved against the "
+    "server workspace."
+)
+
+
+def build_server(
+    settings: Settings | None = None, host: str = "127.0.0.1", port: int = 8000
+) -> FastMCP:
+    """Create the FastMCP server with every tool registered."""
+    # DNS-rebinding protection is enabled by FastMCP when host is a loopback address.
+    mcp = FastMCP(
+        "fds", instructions=INSTRUCTIONS, host=host, port=port, log_level="WARNING"
+    )
+    register_tools(mcp, settings or Settings())
+    return mcp
+
+
+def _env_workspace() -> Settings:
+    value = os.environ.get(WORKSPACE_ENV)
+    return Settings(workspace=Path(value) if value else None)
+
+
+# Module-level server for `mcp dev src/fds_mcp/server.py` (MCP Inspector).
+mcp = build_server(_env_workspace())
+
+
+def package_version() -> str:
+    """Installed version of the distribution."""
+    try:
+        return version("fds-mcp-server")
+    except PackageNotFoundError:  # pragma: no cover - source tree without install
+        return "unknown"
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Command-line options."""
+    parser = argparse.ArgumentParser(
+        prog="fds-mcp",
+        description="MCP server for Fire Dynamics Simulator (FDS). Default transport: stdio.",
+    )
+    parser.add_argument(
+        "--http",
+        action="store_true",
+        help=f"serve streamable HTTP on /mcp (token in {TOKEN_ENV})",
+    )
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="HTTP bind address (default 127.0.0.1)"
+    )
+    parser.add_argument(
+        "--port", type=int, default=8000, help="HTTP port (default 8000)"
+    )
+    parser.add_argument(
+        "--workspace",
+        type=Path,
+        default=None,
+        help=f"only files inside this folder are accessible (env {WORKSPACE_ENV}); "
+        "HTTP default: current folder; stdio default: no restriction",
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {package_version()}"
+    )
+    return parser.parse_args(argv)
+
+
+def resolve_workspace(args: argparse.Namespace) -> Path | None:
+    """Workspace from the option, else the environment; mandatory (cwd) for HTTP."""
+    workspace: Path | None = args.workspace
+    if workspace is None and os.environ.get(WORKSPACE_ENV):
+        workspace = Path(os.environ[WORKSPACE_ENV])
+    if workspace is None and args.http:
+        workspace = Path.cwd()
+    if workspace is not None and not workspace.expanduser().is_dir():
+        raise ValueError(f"workspace folder not found: {workspace}")
+    return workspace
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Console-script entry point."""
+    args = parse_args(argv)
+    try:
+        settings = Settings(workspace=resolve_workspace(args))
+        token = check_token(os.environ.get(TOKEN_ENV)) if args.http else ""
+    except ValueError as error:
+        sys.exit(f"fds-mcp: {error}")
+    server = build_server(settings, host=args.host, port=args.port)
+    if not args.http:
+        server.run("stdio")
+        return
+    # stderr only: stdout belongs to the protocol in stdio mode, keep the habit.
+    print(
+        f"fds-mcp: http://{args.host}:{args.port}/mcp, workspace {settings.workspace}",
+        file=sys.stderr,
+    )
+    if args.host not in LOCAL_HOSTS:
+        print(
+            "fds-mcp: warning: listening beyond this machine; use HTTPS (reverse proxy) on a network.",
+            file=sys.stderr,
+        )
+    run_http(server, token)  # pragma: no cover - blocking server loop
+
+
+if __name__ == "__main__":
+    main()

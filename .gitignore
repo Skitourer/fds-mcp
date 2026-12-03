@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.env
+# FDS run outputs created next to inputs (tests/data keeps its curated files)
+*.smv
+*.sf
+*.bf
+*.s3d
+*.prt5
+*.restart
+*.stop

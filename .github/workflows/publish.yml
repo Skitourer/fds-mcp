@@ -1,0 +1,38 @@
+name: Publish to PyPI
+
+# Runs when a GitHub release is published. PyPI must first trust this workflow:
+# pypi.org > Account > Publishing > add a pending publisher for project
+# "fds-mcp-server", repository Skitourer/fds-mcp-server, workflow publish.yml, environment pypi.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv build
+      - name: Smoke test the wheel as uvx would run it
+        run: uvx --from "$(ls dist/*.whl)" fds-mcp-server --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # trusted publishing (OIDC), no API token stored
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

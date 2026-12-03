@@ -1,0 +1,77 @@
+
+ Fire Dynamics Simulator
+
+ Current Date     : December 3, 2026  10:15:32
+ Revision         : FDS-6.11.2-0-g8e4c2c4-release
+ Revision Date    : Sat Nov 14 05:25:02 2026 -0500
+ Compiler         : Intel ifort 2021.13.1
+ Compilation Date : Nov 14, 2026 12:00:00
+
+ MPI Enabled;    Number of MPI Processes:  1
+ OpenMP Enabled; Number of OpenMP Threads: 4
+
+ MPI version: 3.1
+ MPI library version: Intel(R) MPI Library 2021.13 for Windows* OS
+
+
+ Job TITLE        : Simple demonstration case.
+ Job ID string    : simple_test
+
+
+ Grid Dimensions, Mesh     1
+
+   Cells in the X Direction            36
+   Cells in the Y Direction            24
+   Cells in the Z Direction            24
+   Number of Grid Cells             20736
+
+
+ Physical Dimensions, Mesh     1
+
+   Length (m)                       3.600
+   Width  (m)                       2.400
+   Height (m)                       2.400
+
+ Miscellaneous Parameters
+
+   Total Number of Grid Cells         20736
+   Maximum Cell Aspect Ratio        1.000
+   Initial Time Step (s)            0.050
+   CFL Velocity Norm                    2
+   Simulation Start Time (s)          0.0
+   Simulation End Time (s)              60.0
+   Background Pressure (Pa)     101325.00
+   Ambient Temperature (C)          20.00
+
+ Run Time Diagnostics
+
+       Time Step        1   December 3, 2026  10:15:33
+       Step Size:    0.500E-01 s, Total Time:       0.05 s
+       Maximum CFL Number    :  0.12E-01 on Mesh 1 at (18,12,3)
+       ---------------------------------------------------------------
+       Max CFL number:  0.12E-01 at (18,12,3)
+       Max divergence:  0.35E+00 at (2,11,3)
+       Min divergence: -0.17E-01 at (3,12,3)
+
+       Time Step      100   December 3, 2026  10:15:41
+       Step Size:    0.312E-01 s, Total Time:       3.42 s
+       Maximum CFL Number    :  0.84E+00 on Mesh 1 at (2,12,5)
+       ---------------------------------------------------------------
+       Max CFL number:  0.84E+00 at (2,12,5)
+       Max divergence:  0.21E+01 at (2,11,3)
+       Min divergence: -0.45E+00 at (5,12,8)
+
+       Time Step     1754   December 3, 2026  10:24:02
+       Step Size:    0.342E-01 s, Total Time:      60.00 s
+       Maximum CFL Number    :  0.91E+00 on Mesh 1 at (3,12,9)
+       ---------------------------------------------------------------
+       Max CFL number:  0.91E+00 at (3,12,9)
+       Max divergence:  0.19E+01 at (2,11,3)
+       Min divergence: -0.52E+00 at (6,12,8)
+
+
+
+ Time Stepping Wall Clock Time (s):      509.112
+ Total Elapsed Wall Clock Time (s):      510.874
+
+STOP: FDS completed successfully (CHID: simple_test)
