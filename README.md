@@ -19,7 +19,7 @@ Everything is exposed as tools (no client needs resources or prompts); names sta
 
 | Tool | Purpose |
 |---|---|
-| `fds_validate_input(path, min_level)` | Checks an `.fds` file: unknown groups/parameters (reference extracted from the FDS 6.11.2 source), `&HEAD`, `&TIME`/`T_END`, `&MESH`, OBST/VENT/DEVC inside the meshes (`MULT` expanded), undefined `SURF_ID`/`MATL_ID`/`PROP_ID`/`CTRL_ID`/`DEVC_ID`/`PART_ID`/`RAMP` references, duplicate IDs, D*/dx of each fire. Issues have a level (`error`, `warning`, `info`), a code and a line; `min_level` filters them. |
+| `fds_validate_input(path, min_level)` | Checks an `.fds` file: unknown groups/parameters (reference extracted from the FDS 6.11.2 source), `&HEAD`, `&TIME`/`T_END`, `&MESH`, OBST/VENT/DEVC inside the meshes (`MULT` expanded), undefined `SURF_ID`/`MATL_ID`/`PROP_ID`/`CTRL_ID`/`DEVC_ID`/`PART_ID`/`RAMP` references, duplicate IDs, D*/dx of each fire, cells unevenly spread across MPI processes (`MESH`/`MPI_PROCESS`). Issues have a level (`error`, `warning`, `info`), a code and a line; `min_level` filters them. |
 | `fds_summarize_input(path)` | Meshes, cells, cell sizes, duration, fires (HRRPUA × area → HRR), devices by `QUANTITY`, requested outputs. |
 | `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. |
 | `fds_get_guide(topic)` | `topic` = `workflow`, `mesh_resolution` (D*/dx, cell size table), `best_practices`, `common_errors`, `outputs`. Also published as resources `fds://guide/{topic}` for clients that use them. |
