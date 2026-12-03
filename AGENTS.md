@@ -254,20 +254,34 @@ approved. An approval covers the proposed action only.
 ### Overview
 
 MCP server (Python, FastMCP from the official `mcp` SDK 1.x) for Fire Dynamics Simulator
-(FDS, NIST). It validates and summarises `.fds` input files and reads `_hrr.csv` /
-`_devc.csv` results. Running FDS (`run_simulation`, `get_status`, `stop_simulation`) is
-stubbed: FDS is not installed in cloud sessions; execution will be developed on the
-user's Windows PC.
+(FDS, NIST), usable from **any MCP client** (Claude, Copilot/VS Code, Cursor, ChatGPT,
+Gemini CLI, local models). It validates and summarises `.fds` input files, reads
+`_hrr.csv` / `_devc.csv` results and serves an FDS modelling guide. Running FDS
+(`fds_run_simulation`, `fds_get_status`, `fds_stop_simulation`) is stubbed: FDS is not
+installed in cloud sessions; execution will be developed on the user's Windows PC.
+PyPI distribution: `fds-mcp-server` (`fds-mcp` is taken); commands `fds-mcp-server` and
+`fds-mcp`.
+
+Client-neutral rules (ADR 0003), for every new tool:
+
+- a tool, never only a resource or prompt; name prefixed `fds_`; few tools;
+- simple typed parameters, `Literal` enums instead of free text;
+- self-contained description (Google-style docstring, dedented by `tools/common.tool`)
+  that names no particular client;
+- errors raised as `ToolError` that say what to do next; compact structured output with
+  bounded lists;
+- paths go through `PathPolicy` (workspace confinement); no tool accepts a command line.
 
 ### Commands
 
 ```bash
 uv sync                      # install (dev group included)
-uv run fds-mcp               # run the server (stdio)
-uv run mcp dev src/fds_mcp/server.py   # MCP inspector
+uv run fds-mcp               # stdio server
+FDS_MCP_TOKEN=... uv run fds-mcp --http --workspace DIR   # HTTP server on 127.0.0.1:8000/mcp
+uv run mcp dev src/fds_mcp/server.py   # MCP Inspector on the working copy
 uv run poe check             # lint + format check + pyright + tests (same as CI)
 uv run poe format            # format
-uv run pytest -k parser      # subset of tests
+uv build                     # wheel + sdist (published by .github/workflows/publish.yml)
 uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z   # refresh reference
 ```
 
@@ -279,17 +293,22 @@ src/fds_mcp/
   reference.py   known groups/parameters (data/namelists.json, from FDS Source/*.f90)
   geometry.py    meshes, MULT expansion, boxes
   fires.py       burning surfaces, HRR estimate, D*/dx
-  validation.py  validate_input checks (pure)
-  summary.py     summarize_input (pure)
-  results.py     FDS CSV reader (read_results)
-  outfile.py     CHID.out parser (for get_status)
-  tools/         MCP tool registration (thin layer: path checks, error translation)
-  server.py      FastMCP("fds"), main()
+  validation.py  fds_validate_input checks (pure)
+  summary.py     fds_summarize_input (pure)
+  results.py     FDS CSV reader (fds_read_results)
+  outfile.py     CHID.out parser (for fds_get_status)
+  guide.py       fds_get_guide topics (data/guide/*.md)
+  config.py      Settings (workspace)
+  http.py        streamable HTTP app behind the bearer-token middleware
+  tools/         MCP layer: common.py (registration), paths.py (workspace), one module
+                 per tool family
+  server.py      CLI (stdio default, --http), build_server()
 tests/data/      FDS Verification/Validation inputs, real CSV outputs, synthetic .out
 ```
 
 Business logic stays out of `tools/`; tools only check paths and turn exceptions into
-`ToolError`. Tests call tools in process through `FastMCP.call_tool`.
+`ToolError`. Tests call tools in process through `FastMCP.call_tool`; the HTTP app is
+tested through `httpx.ASGITransport`.
 
 ### Glossary
 
@@ -303,6 +322,8 @@ Business logic stays out of `tools/`; tools only check paths and turn exceptions
 | D* | characteristic fire diameter; D*/dx is the mesh-resolution indicator |
 | domain | union of all meshes after `MULT` expansion |
 | issue | one validation finding: level `error` / `warning` / `info`, code, line |
+| workspace | folder outside which tools refuse every path (mandatory for HTTP) |
+| token | `FDS_MCP_TOKEN`, bearer token required by the HTTP transport |
 
 ### Start-of-project answers
 
@@ -310,5 +331,7 @@ Business logic stays out of `tools/`; tools only check paths and turn exceptions
 - Environments: cloud sessions (Linux, no FDS) for everything that does not run FDS;
   the user's Windows 11 PC (VS Code) for FDS runs.
 - FDS reference version: FDS-6.11.2 (namelists extracted from its `Source/`).
+- Deliverable: PyPI package `fds-mcp-server`, run with `uvx fds-mcp-server`, published
+  by a GitHub release (trusted publishing).
 - Not decided yet: professional network constraints, generated API reference,
-  deliverable (PyPI package or not), repository settings. 2FA: not applicable (no accounts).
+  repository settings. 2FA: not applicable (no accounts; HTTP uses a static token).

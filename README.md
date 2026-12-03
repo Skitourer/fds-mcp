@@ -3,79 +3,194 @@
 **English** · [Français](README.fr.md)
 
 [MCP](https://modelcontextprotocol.io) server for
-[Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). It lets an
-assistant (Claude Code, Claude Desktop…) **check an `.fds` file before spending hours of
-CPU on it**, **summarise its content** and **read the results** (`_hrr.csv`,
-`_devc.csv`). Intended for fire safety engineers and researchers who use FDS.
+[Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). Any MCP
+client — Claude, GitHub Copilot in VS Code, Cursor, Gemini CLI, ChatGPT, local models —
+can **check an `.fds` file before spending hours of CPU on it**, **summarise the case**,
+**read the results** (`_hrr.csv`, `_devc.csv`) and get **FDS modelling help**. Intended
+for fire safety engineers and researchers who use FDS.
 
-> Status: alpha. Running FDS (`run_simulation`, `get_status`, `stop_simulation`) is not
-> available yet: these tools answer "not available".
+> Status: alpha. Running FDS from the server (`fds_run_simulation`, `fds_get_status`,
+> `fds_stop_simulation`) is not available yet: these tools answer "not available".
 
 ## Tools
 
+Everything is exposed as tools (no client needs resources or prompts); names start with
+`fds_`, choices are enums.
+
 | Tool | Purpose |
 |---|---|
-| `validate_input(path)` | Checks an `.fds` file: unknown groups and parameters (reference extracted from the FDS 6.11.2 Fortran source), presence of `&HEAD`, `&TIME`/`T_END`, `&MESH`, `OBST`/`VENT`/`DEVC` objects inside the meshes (`MULT` expanded), undefined `SURF_ID`, `MATL_ID`, `PROP_ID`, `CTRL_ID`, `DEVC_ID`, `PART_ID`, `RAMP_*` references, duplicate IDs, D*/dx resolution of each fire (thresholds 4, 10, 16). Each finding has a level (`error`, `warning`, `info`) and a line number; a readable summary is included. |
-| `summarize_input(path)` | Summarises the case: CHID, duration, meshes (count, cells, cell size), fires (HRRPUA × area → estimated HRR), devices by `QUANTITY`, requested outputs (`SLCF`, `BNDF`, `ISOF`, `DUMP`). |
-| `read_results(directory, chid, …)` | Reads `<chid>_hrr.csv` and `<chid>_devc.csv` (`CHID_n_devc.csv` included): columns and units, min/max/time of max/final value, bounded preview; with `column`, one column over `[t_start, t_end]`, downsampled. |
-| `run_simulation`, `get_status`, `stop_simulation` | Documented placeholders: they answer "not available: FDS is not installed". The `CHID.out` parser that `get_status` will use is already written and tested. |
+| `fds_validate_input(path, min_level)` | Checks an `.fds` file: unknown groups/parameters (reference extracted from the FDS 6.11.2 source), `&HEAD`, `&TIME`/`T_END`, `&MESH`, OBST/VENT/DEVC inside the meshes (`MULT` expanded), undefined `SURF_ID`/`MATL_ID`/`PROP_ID`/`CTRL_ID`/`DEVC_ID`/`PART_ID`/`RAMP` references, duplicate IDs, D*/dx of each fire. Issues have a level (`error`, `warning`, `info`), a code and a line; `min_level` filters them. |
+| `fds_summarize_input(path)` | Meshes, cells, cell sizes, duration, fires (HRRPUA × area → HRR), devices by `QUANTITY`, requested outputs. |
+| `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. |
+| `fds_get_guide(topic)` | `topic` = `workflow`, `mesh_resolution` (D*/dx, cell size table), `best_practices`, `common_errors`, `outputs`. Also published as resources `fds://guide/{topic}` for clients that use them. |
+| `fds_run_simulation`, `fds_get_status`, `fds_stop_simulation` | Documented placeholders ("not available: FDS is not installed"). The `CHID.out` parser for `fds_get_status` is written and tested. |
 
-Example `validate_input` summary:
+Example `fds_validate_input` summary:
 
 ```text
 simple_test.fds: OK - 0 error(s), 0 warning(s), 1 info(s)
 [info] line 9 &SURF: fire SURF 'BURNER': HRR ~ 160.0 kW (1000 kW/m2 x 0.16 m2), D* = 0.461 m, dx = 0.1 m, D*/dx = 4.6 (4-10: coarse)
 ```
 
-## Installation
+## Install and run
 
-Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python ≥ 3.10 if needed) and Git.
-
-```bash
-git clone https://github.com/Skitourer/fds-mcp.git
-cd fds-mcp
-uv sync
-uv run pytest
-```
-
-### Register the server in Claude Code
-
-From the repository folder:
+Requirement: [uv](https://docs.astral.sh/uv/) (it fetches Python ≥ 3.10 if needed).
 
 ```bash
-claude mcp add fds -- uv run fds-mcp
+uvx fds-mcp-server              # stdio server (what MCP clients start)
+uvx fds-mcp-server --help
 ```
 
-To use it from any folder, give the repository path:
+The PyPI distribution is **`fds-mcp-server`** (the name `fds-mcp` belongs to an
+unrelated project); the package installs both commands `fds-mcp-server` and `fds-mcp`.
+Until the first PyPI release, use the repository instead:
+`uvx --from git+https://github.com/Skitourer/fds-mcp fds-mcp-server`.
+
+Options: `--workspace DIR` (only files inside `DIR` are accessible; also
+`FDS_MCP_WORKSPACE`), `--http`, `--host`, `--port` (see [HTTP transport](#http-transport)).
+
+## Client configuration
+
+### Claude Code
 
 ```bash
-claude mcp add fds -- uv run --directory /path/to/fds-mcp fds-mcp
+claude mcp add fds -- uvx fds-mcp-server
+# confined to a project folder:
+claude mcp add fds -- uvx fds-mcp-server --workspace /path/to/project
+# HTTP server already running:
+claude mcp add --transport http fds http://127.0.0.1:8000/mcp --header "Authorization: Bearer <token>"
 ```
 
-Check with `claude mcp list`, then ask for instance: "validate my file `case.fds` and
-summarise it".
+### VS Code (GitHub Copilot, agent mode)
 
-To explore the tools by hand: `uv run mcp dev src/fds_mcp/server.py` (MCP inspector).
+`.vscode/mcp.json` in the project:
+
+```json
+{
+  "servers": {
+    "fds": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["fds-mcp-server", "--workspace", "${workspaceFolder}"]
+    }
+  }
+}
+```
+
+HTTP variant (the token is asked once and stored by VS Code):
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "fds-token", "description": "fds-mcp token", "password": true }
+  ],
+  "servers": {
+    "fds": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": { "Authorization": "Bearer ${input:fds-token}" }
+    }
+  }
+}
+```
+
+### Cursor
+
+`.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` for all projects):
+
+```json
+{
+  "mcpServers": {
+    "fds": { "command": "uvx", "args": ["fds-mcp-server"] }
+  }
+}
+```
+
+HTTP variant:
+
+```json
+{
+  "mcpServers": {
+    "fds": {
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+### Other clients
+
+- stdio: command `uvx`, arguments `["fds-mcp-server"]` (Claude Desktop, Gemini CLI
+  `mcpServers`, local-model front-ends such as LM Studio…).
+- HTTP: URL `http://<host>:<port>/mcp` with the header `Authorization: Bearer <token>`.
+- Web-hosted assistants (e.g. ChatGPT connectors) can only reach a public HTTPS URL and
+  may not accept a static bearer token: check the client's current documentation before
+  exposing the server.
+
+## HTTP transport
+
+```bash
+# bash
+export FDS_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+uvx fds-mcp-server --http --workspace /path/to/cases          # http://127.0.0.1:8000/mcp
+```
+
+```powershell
+# PowerShell
+$env:FDS_MCP_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+uvx fds-mcp-server --http --workspace C:\FDS\cases
+```
+
+Security model:
+
+- every request needs `Authorization: Bearer <FDS_MCP_TOKEN>` (16 characters minimum,
+  compared in constant time); the server refuses to start without it;
+- every path must resolve inside the workspace (default: the current folder); `..` and
+  symbolic links pointing outside are refused; responses show paths relative to it;
+- no tool runs a command chosen by the client (the future `fds_run_simulation` will only
+  start the FDS executable configured on the server);
+- the server listens on `127.0.0.1` by default, with FastMCP's DNS-rebinding
+  protection; to expose it on a network, put it behind an HTTPS reverse proxy.
+
+## Testing with MCP Inspector
+
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) (needs Node.js)
+lists the tools with their schemas and lets you call them by hand:
+
+```bash
+npx @modelcontextprotocol/inspector uvx fds-mcp-server            # web UI, stdio
+npx @modelcontextprotocol/inspector --cli uvx fds-mcp-server --method tools/list
+npx @modelcontextprotocol/inspector --cli uvx fds-mcp-server --method tools/call \
+  --tool-name fds_get_guide --tool-arg topic=mesh_resolution
+```
+
+For HTTP: start the server with `--http`, then in the Inspector UI choose transport
+"Streamable HTTP", URL `http://127.0.0.1:8000/mcp`, and enter the token as Bearer token
+under "Authentication". From a clone, `uv run mcp dev src/fds_mcp/server.py` opens the
+Inspector on the working copy.
 
 ## Development
 
 ```bash
+git clone https://github.com/Skitourer/fds-mcp.git && cd fds-mcp
+uv sync
 uv run poe check     # ruff, format, pyright strict, pytest + coverage (same as CI)
-uv run poe format
 ```
 
 - Architecture and conventions: [AGENTS.md](AGENTS.md); decisions: [docs/adr](docs/adr).
 - Test data (FDS verification and validation cases, NIST public domain):
   [tests/data/README.md](tests/data/README.md).
-- New FDS release: `uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z`
-  regenerates the namelist reference.
+- New FDS release: `uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z`.
+- Release: publishing a GitHub release runs `.github/workflows/publish.yml` (PyPI
+  trusted publishing).
 
 ## Roadmap
 
 1. Install FDS on the Windows PC, run a real test case.
-2. Implement `run_simulation` (asynchronous process, `job_id`, optional `mpiexec`,
-   executable from `FDS_EXECUTABLE` or the `PATH`), `get_status` (reads `CHID.out`) and
-   `stop_simulation` (`CHID.stop` file), and validate them on real outputs.
+2. Implement `fds_run_simulation` (asynchronous process, `job_id`, optional `mpiexec`,
+   executable from `FDS_EXECUTABLE` or the `PATH`), `fds_get_status` (reads `CHID.out`)
+   and `fds_stop_simulation` (`CHID.stop`), and validate them on real outputs.
 
 ## Licence
 
