@@ -16,13 +16,14 @@ from mcp.server.fastmcp.exceptions import ToolError
 from fds_mcp.config import Settings
 from fds_mcp.server import build_server
 
-from .conftest import DATA_DIR, MINIMAL_CASE, RESULTS_DIR
+from .conftest import DATA_DIR, MINIMAL_CASE, RESULTS_DIR, SLICES_DIR
 
 Call = Callable[..., dict[str, Any]]
 EXPECTED_TOOLS = {
     "fds_validate_input",
     "fds_summarize_input",
     "fds_read_results",
+    "fds_read_slice",
     "fds_get_guide",
     "fds_run_simulation",
     "fds_get_status",
@@ -51,6 +52,7 @@ def test_read_only_annotations(server: FastMCP) -> None:
         "fds_validate_input",
         "fds_summarize_input",
         "fds_read_results",
+        "fds_read_slice",
         "fds_get_guide",
     ):
         assert tools[name].annotations.readOnlyHint is True
@@ -160,6 +162,26 @@ def test_read_results_errors(call: Call, tmp_path: Path) -> None:
         call("fds_read_results", directory=str(tmp_path), chid="x")
     with pytest.raises(ToolError, match="invalid CHID"):
         call("fds_read_results", directory=str(tmp_path), chid="../secret")
+
+
+def test_read_slice(call: Call, tmp_path: Path) -> None:
+    listing = call("fds_read_slice", directory=str(SLICES_DIR), chid="slices")
+    assert [item["slice"] for item in listing["slices"]] == [1, 2, 3]
+    report = call(
+        "fds_read_slice",
+        directory=str(SLICES_DIR),
+        chid="slices",
+        slice_number=1,
+        max_times=1,
+    )
+    assert report["quantity"] == "TEMPERATURE"
+    assert len(report["series"]) == 2
+    with pytest.raises(ToolError, match="slice 9 does not exist"):
+        call("fds_read_slice", directory=str(SLICES_DIR), chid="slices", slice_number=9)
+    with pytest.raises(ToolError, match=r"no x\.smv"):
+        call("fds_read_slice", directory=str(tmp_path), chid="x")
+    with pytest.raises(ToolError, match="invalid CHID"):
+        call("fds_read_slice", directory=str(tmp_path), chid="../x")
 
 
 def test_guide_tool_and_resources(call: Call, server: FastMCP) -> None:

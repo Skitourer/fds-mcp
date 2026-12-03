@@ -13,6 +13,7 @@ from fds_mcp.server import build_server
 
 DATA_DIR = Path(__file__).parent / "data"
 INPUT_FILES = sorted((DATA_DIR / "inputs").rglob("*.fds"))
+SLICES_DIR = DATA_DIR / "slices"
 RESULTS_DIR = DATA_DIR / "results"
 OUT_DIR = DATA_DIR / "out"
 

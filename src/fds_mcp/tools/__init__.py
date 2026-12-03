@@ -10,6 +10,7 @@ from .inputs import register_input_tools
 from .paths import PathPolicy
 from .results import register_result_tools
 from .simulation import register_simulation_tools
+from .slices import register_slice_tools
 
 
 def register_tools(mcp: FastMCP, settings: Settings) -> None:
@@ -17,5 +18,6 @@ def register_tools(mcp: FastMCP, settings: Settings) -> None:
     paths = PathPolicy(settings)
     register_input_tools(mcp, paths)
     register_result_tools(mcp, paths)
+    register_slice_tools(mcp, paths)
     register_simulation_tools(mcp)
     register_guide(mcp)

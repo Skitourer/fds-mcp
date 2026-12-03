@@ -91,13 +91,13 @@ def result_files(
             if match is not None:
                 numbered.append((int(match.group(1)), path))
         candidates = [single, *(path for _, path in sorted(numbered))]
-        paths = [path for path in candidates if _is_local_file(path, directory)]
+        paths = [path for path in candidates if is_local_file(path, directory)]
         if paths:
             found[kind] = paths
     return found
 
 
-def _is_local_file(path: Path, directory: Path) -> bool:
+def is_local_file(path: Path, directory: Path) -> bool:
     """A regular file really located in ``directory``.
 
     Symbolic links pointing elsewhere are ignored, so the workspace confinement of the

@@ -18,8 +18,9 @@ WORKSPACE_ENV = "FDS_MCP_WORKSPACE"
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 INSTRUCTIONS = (
     "Tools for Fire Dynamics Simulator (FDS, NIST): validate and summarise .fds input "
-    "files, read CHID_hrr.csv / CHID_devc.csv results. Usual order: "
-    "fds_validate_input, fds_summarize_input, then fds_read_results after a run. "
+    "files, read CHID_hrr.csv / CHID_devc.csv results and slice files. Usual order: "
+    "fds_validate_input, fds_summarize_input, then fds_read_results and "
+    "fds_read_slice after a run. "
     "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
     "best_practices, common_errors, outputs). Relative paths are resolved against the "
     "server workspace."

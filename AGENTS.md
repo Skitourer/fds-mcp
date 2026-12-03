@@ -256,7 +256,7 @@ approved. An approval covers the proposed action only.
 MCP server (Python, FastMCP from the official `mcp` SDK 1.x) for Fire Dynamics Simulator
 (FDS, NIST), usable from **any MCP client** (Claude, Copilot/VS Code, Cursor, ChatGPT,
 Gemini CLI, local models). It validates and summarises `.fds` input files, reads
-`_hrr.csv` / `_devc.csv` results and serves an FDS modelling guide. Running FDS
+`_hrr.csv` / `_devc.csv` results and slice files, and serves an FDS modelling guide. Running FDS
 (`fds_run_simulation`, `fds_get_status`, `fds_stop_simulation`) is stubbed. FDS is not
 installed in cloud sessions: tests that run it (`fds` marker) use the `openbcl/fds`
 Docker image in CI (ADR 0005); in a cloud session, start `dockerd` to use the same
@@ -299,6 +299,7 @@ src/fds_mcp/
   validation.py  fds_validate_input checks (pure)
   summary.py     fds_summarize_input (pure)
   results.py     FDS CSV reader (fds_read_results)
+  slices.py      CHID.smv index and .sf slice reader (fds_read_slice)
   outfile.py     CHID.out parser (for fds_get_status)
   guide.py       fds_get_guide topics (data/guide/*.md)
   config.py      Settings (workspace)
