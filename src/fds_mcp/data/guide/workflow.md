@@ -11,6 +11,8 @@ Typical sequence for an FDS input file (`.fds`):
    run FDS outside this server for now.
 4. `fds_read_results` — heat release rate (`CHID_hrr.csv`) and device time series
    (`CHID_devc.csv`); ask for one column over a time window for details.
+5. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,
+   maximum and mean over time of one plane, e.g. temperature or visibility.
 
 Issue levels: `error` = must be fixed before running; `warning` = probably a mistake;
 `info` = worth knowing.

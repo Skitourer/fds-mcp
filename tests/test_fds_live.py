@@ -18,6 +18,7 @@ import pytest
 
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
+from fds_mcp.slices import list_slices, read_slice
 from fds_mcp.validation import validate_file
 
 from .conftest import DATA_DIR
@@ -126,3 +127,23 @@ def test_setup_error_is_only_on_standard_error(
     assert "ERROR(812): VENT 1 SURF_ID NOPE not found." in result.stderr
     assert "FDS was improperly set-up" in result.stderr
     assert not (tmp_path / "live_error.out").exists()
+
+
+def test_slices_written_by_fds_are_read(fds_executable: str, tmp_path: Path) -> None:
+    case = tmp_path / "slices.fds"
+    case.write_text(
+        (DATA_DIR / "fds_runs" / "slices.fds").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    result = _run(fds_executable, case)
+    assert "completed successfully" in result.stdout + result.stderr
+    listing: Any = list_slices(tmp_path, "slices")
+    assert [item["location"] for item in listing["slices"]] == [
+        "y = 0.4 m",
+        "z = 0.65 m",
+        "x = 0.5 m",
+    ]
+    report: Any = read_slice(tmp_path, "slices", 1)
+    assert report["points_per_time"] == 198
+    assert report["times_in_window"] > 1
+    assert report["max"]["value"] > 100

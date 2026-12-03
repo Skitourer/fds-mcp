@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+import shutil
+import struct
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from fds_mcp.slices import (
+    SliceError,
+    list_slices,
+    parse_smv,
+    read_slice,
+    slice_location,
+)
+
+from .conftest import SLICES_DIR
+
+# Values checked against fdsreader 1.14.0 on the same files (minimum, maximum and mean
+# of every output time, point counts and times).
+TIMES = [0.0, 0.178511, 0.357022, 0.535533, 0.626352, 0.742121, 0.841053, 0.921207, 1.0]
+
+
+def _copy_case(tmp_path: Path) -> Path:
+    for path in SLICES_DIR.iterdir():
+        shutil.copy(path, tmp_path / path.name)
+    return tmp_path
+
+
+def test_list_groups_meshes_and_locates_planes() -> None:
+    slices: Any = list_slices(SLICES_DIR, "slices")["slices"]
+    assert [
+        (
+            item["quantity"],
+            item["location"],
+            item["meshes"],
+            item["id"],
+            item["cell_centered"],
+        )
+        for item in slices
+    ] == [
+        ("TEMPERATURE", "y = 0.4 m", 2, None, False),
+        # Cell-centred: PBZ=0.6 selects cell 7, whose centre is at z = 0.65 m
+        # (Source/read.f90, READ_SLCF).
+        ("TEMPERATURE", "z = 0.65 m", 2, None, True),
+        ("W-VELOCITY", "x = 0.5 m", 1, "door", False),
+    ]
+
+
+def test_node_slice_over_two_meshes() -> None:
+    report: Any = read_slice(SLICES_DIR, "slices", 1)
+    assert report["points_per_time"] == 198
+    assert [row[0] for row in report["series"]] == pytest.approx(TIMES)
+    assert report["max"]["value"] == pytest.approx(515.51904296875)
+    assert report["max"]["time"] == pytest.approx(0.742121)
+    assert report["max"]["location"] == [1.0, 0.4, 0.0]
+    last = report["last_time"]
+    assert (last["min"], last["max"]) == pytest.approx(
+        (20.000812530517578, 471.0810852050781)
+    )
+    assert last["mean"] == pytest.approx(71.5118408203125)
+
+
+def test_cell_centred_slice_skips_the_first_layer() -> None:
+    report: Any = read_slice(SLICES_DIR, "slices", 2)
+    assert report["points_per_time"] == 160
+    assert report["last_time"]["mean"] == pytest.approx(20.0203800201416)
+    assert report["max"]["location"] == [0.85, 0.35, 0.65]
+
+
+def test_time_window_and_downsampling() -> None:
+    report: Any = read_slice(
+        SLICES_DIR, "slices", 3, t_start=0.3, t_end=0.9, max_times=3
+    )
+    assert report["times_in_window"] == 5
+    times = [row[0] for row in report["series"]]
+    assert len(times) == 3
+    assert times == pytest.approx([0.357022, 0.626352, 0.841053])
+    empty: Any = read_slice(SLICES_DIR, "slices", 3, t_start=5)
+    assert empty["series"] == []
+    assert empty["max"] == {"value": None, "time": None, "location": None}
+    assert empty["last_time"] is None
+
+
+def test_partial_last_frame_is_ignored(tmp_path: Path) -> None:
+    folder = _copy_case(tmp_path)
+    path = folder / "slices_1_3.sf"
+    path.write_bytes(path.read_bytes()[:-10])
+    report: Any = read_slice(folder, "slices", 3)
+    assert report["times_in_window"] == len(TIMES) - 1
+
+
+def test_errors(tmp_path: Path) -> None:
+    with pytest.raises(SliceError, match="directory not found"):
+        list_slices(tmp_path / "absent", "slices")
+    with pytest.raises(SliceError, match=r"no slices\.smv"):
+        list_slices(tmp_path, "slices")
+    with pytest.raises(SliceError, match="slice 0 does not exist"):
+        read_slice(SLICES_DIR, "slices", 0)
+    folder = _copy_case(tmp_path)
+    (folder / "slices_2_1.sf").unlink()
+    with pytest.raises(
+        SliceError, match=r"slices_2_1\.sf listed in the \.smv file is missing"
+    ):
+        read_slice(folder, "slices", 1)
+
+
+def test_unsupported_or_inconsistent_files(tmp_path: Path) -> None:
+    folder = _copy_case(tmp_path)
+    path = folder / "slices_1_3.sf"
+    data = bytearray(path.read_bytes())
+    data[0:4] = struct.pack(">i", 30)
+    path.write_bytes(bytes(data))
+    with pytest.raises(SliceError, match="only little-endian"):
+        read_slice(folder, "slices", 3)
+    path.write_bytes((SLICES_DIR / "slices_1_1.sf").read_bytes())
+    with pytest.raises(SliceError, match="index bounds differ"):
+        read_slice(folder, "slices", 3)
+
+
+def test_smv_entries_and_mesh_references(tmp_path: Path) -> None:
+    index = parse_smv(SLICES_DIR / "slices.smv")
+    assert len(index.coordinates) == 2
+    assert index.coordinates[1][0][0] == 1.0
+    folder = _copy_case(tmp_path)
+    smv = folder / "slices.smv"
+    smv.write_text(smv.read_text().replace("SLCF     2 #", "SLCF     5 #"))
+    with pytest.raises(SliceError, match="refers to mesh 5"):
+        list_slices(folder, "slices")
+    smv.write_text("SLCF     1 # STRUCTURED &  0  1\n")
+    with pytest.raises(SliceError, match="unreadable slice entry"):
+        list_slices(folder, "slices")
+
+
+def test_case_without_slices(tmp_path: Path) -> None:
+    (tmp_path / "plain.smv").write_text("CHID\n plain\n")
+    report: Any = list_slices(tmp_path, "plain")
+    assert report["slices"] == []
+    assert "No structured slice" in report["note"]
+
+
+def test_slice_files_outside_the_folder_are_refused(tmp_path: Path) -> None:
+    folder = (
+        _copy_case(tmp_path / "case")
+        if (tmp_path / "case").mkdir() is None
+        else tmp_path
+    )
+    outside = tmp_path / "outside.sf"
+    shutil.copy(SLICES_DIR / "slices_1_3.sf", outside)
+    smv = folder / "slices.smv"
+    smv.write_text(smv.read_text().replace(" slices_1_3.sf", " ../outside.sf"))
+    with pytest.raises(SliceError, match="missing from the results folder"):
+        read_slice(folder, "slices", 3)
+    (folder / "slices_1_3.sf").unlink()
+    (folder / "slices_1_3.sf").symlink_to(outside)
+    smv.write_text(smv.read_text().replace(" ../outside.sf", " slices_1_3.sf"))
+    with pytest.raises(SliceError, match="missing from the results folder"):
+        read_slice(folder, "slices", 3)
+
+
+def test_three_dimensional_slice_location() -> None:
+    index = parse_smv(SLICES_DIR / "slices.smv")
+    volume = replace(index.slices[0], bounds=(0, 10, 0, 8, 0, 8))
+    assert slice_location(volume, index) == "volume"
