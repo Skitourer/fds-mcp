@@ -1,76 +1,74 @@
-"""Tool that reads FDS spreadsheet outputs: read_results."""
+"""Tool that reads FDS spreadsheet outputs: fds_read_results."""
 
 from __future__ import annotations
+
+from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
 from ..results import (
     DEFAULT_MAX_POINTS,
-    DEFAULT_PREVIEW_COLUMNS,
     DEFAULT_PREVIEW_ROWS,
     ResultsError,
     read_results,
 )
-from .paths import existing_directory
+from .common import READ_ONLY, tool
+from .paths import PathPolicy, check_chid
+
+ResultFile = Literal["all", "hrr", "devc"]
 
 
-def register_result_tools(mcp: FastMCP) -> None:
-    """Register read_results."""
+def register_result_tools(mcp: FastMCP, paths: PathPolicy) -> None:
+    """Register fds_read_results."""
 
-    @mcp.tool(name="read_results")
-    def read_results_tool(
+    @tool(mcp, title="Read FDS results (hrr and devc CSV)", annotations=READ_ONLY)
+    def fds_read_results(
         directory: str,
         chid: str,
+        file: ResultFile = "all",
         column: str | None = None,
         t_start: float | None = None,
         t_end: float | None = None,
         preview_rows: int = DEFAULT_PREVIEW_ROWS,
-        preview_columns: int = DEFAULT_PREVIEW_COLUMNS,
         max_points: int = DEFAULT_MAX_POINTS,
     ) -> dict[str, object]:
+        """Read the time series FDS writes to CHID_hrr.csv and CHID_devc.csv.
+
+        Without `column`: per file, each column with unit, min, max, time of max
+        and final value, plus the first and last `preview_rows` rows (first 8
+        columns). With `column`: that column between `t_start` and `t_end`, at
+        most `max_points` points (evenly downsampled) and its statistics.
+
+        Args:
+            directory: folder holding the outputs (usually the folder of the .fds
+                file), absolute or relative to the server workspace.
+            chid: CHID of the case (&HEAD CHID), without suffix, e.g. "room_fire".
+            file: "hrr" (heat release rate), "devc" (devices) or "all".
+            column: exact column name, e.g. "HRR" or a DEVC ID; omit to get the
+                overview with all column names.
+            t_start: start of the time window in s (with `column`).
+            t_end: end of the time window in s (with `column`).
+            preview_rows: rows shown at each end of a file (0 to 50).
+            max_points: maximum points returned for `column` (2 to 2000).
+
+        Returns:
+            `files` (overview) or `series` (one column); times in s, values in the
+            unit given for each column.
         """
-        Read <chid>_hrr.csv and <chid>_devc.csv (split CHID_n_devc.csv included).
-
-        Without ``column``: for each file, the columns with unit, min, max,
-        time of max and final value, plus a bounded preview (first and last
-        rows, first columns). With ``column``: that column's points between
-        ``t_start`` and ``t_end``, downsampled to ``max_points``.
-
-        Parameters
-        ----------
-        directory : str
-            Directory holding the FDS outputs.
-        chid : str
-            Case identifier (CHID on &HEAD).
-        column : str or None, optional
-            Column name as in the second header row (e.g. ``HRR`` or a DEVC
-            ID). Default: None (describe all files).
-        t_start, t_end : float or None, optional
-            Time window in s for ``column``. Default: whole run.
-        preview_rows : int, optional
-            Rows shown at the start and at the end of each file. Default: 5.
-        preview_columns : int, optional
-            Data columns shown in the preview. Default: 8.
-        max_points : int, optional
-            Maximum points returned for ``column``. Default: 200.
-
-        Returns
-        -------
-        dict
-            ``files`` (descriptions) or ``series`` (one column).
-        """
-        folder = existing_directory(directory)
+        folder = paths.directory(directory)
         try:
-            return read_results(
+            report = read_results(
                 folder,
-                chid,
+                check_chid(chid),
+                kinds=("hrr", "devc") if file == "all" else (file,),
                 column=column,
                 t_start=t_start,
                 t_end=t_end,
-                preview_rows=max(0, preview_rows),
-                preview_columns=max(1, preview_columns),
-                max_points=max(2, max_points),
+                preview_rows=min(max(0, preview_rows), 50),
+                max_points=min(max(2, max_points), 2000),
             )
         except ResultsError as error:
             raise ToolError(str(error)) from error
+        report["directory"] = paths.display(folder)
+        return report

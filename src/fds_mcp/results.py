@@ -2,7 +2,7 @@
 
 FDS writes two header rows, units then column names (FDS User Guide, "Output File
 Formats"). With ``DECIMAL_SPECIFIER='COMMA'`` on &DUMP the separator becomes ``;``
-and the decimal mark ``,``. Too many device columns split the file into
+and the decimal mark ``,``. With ``COLUMN_DUMP_LIMIT=T``, devices beyond ``DEVC_COLUMN_LIMIT`` go to
 ``CHID_1_devc.csv``, ``CHID_2_devc.csv``... (Source/dump.f90).
 """
 
@@ -77,10 +77,12 @@ def _to_float(cell: str, separator: str) -> float:
         return math.nan
 
 
-def result_files(directory: Path, chid: str) -> dict[str, list[Path]]:
-    """Locate the hrr and devc files of a case, split devc files included."""
+def result_files(
+    directory: Path, chid: str, kinds: tuple[str, ...] = RESULT_KINDS
+) -> dict[str, list[Path]]:
+    """Locate the hrr and/or devc files of a case, split devc files included."""
     found: dict[str, list[Path]] = {}
-    for kind in RESULT_KINDS:
+    for kind in kinds:
         single = directory / f"{chid}_{kind}.csv"
         pattern = re.compile(rf"{re.escape(chid)}_(\d+)_{kind}\.csv")
         numbered: list[tuple[int, Path]] = []
@@ -88,12 +90,20 @@ def result_files(directory: Path, chid: str) -> dict[str, list[Path]]:
             match = pattern.fullmatch(path.name)
             if match is not None:
                 numbered.append((int(match.group(1)), path))
-        paths = ([single] if single.is_file() else []) + [
-            path for _, path in sorted(numbered)
-        ]
+        candidates = [single, *(path for _, path in sorted(numbered))]
+        paths = [path for path in candidates if _is_local_file(path, directory)]
         if paths:
             found[kind] = paths
     return found
+
+
+def _is_local_file(path: Path, directory: Path) -> bool:
+    """A regular file really located in ``directory``.
+
+    Symbolic links pointing elsewhere are ignored, so the workspace confinement of the
+    directory also holds for the files read from it.
+    """
+    return path.is_file() and path.resolve().parent == directory.resolve()
 
 
 def column_statistics(table: CsvTable, index: int) -> dict[str, object]:
@@ -182,6 +192,7 @@ def extract_series(
 def read_results(
     directory: str | Path,
     chid: str,
+    kinds: tuple[str, ...] = RESULT_KINDS,
     column: str | None = None,
     t_start: float | None = None,
     t_end: float | None = None,
@@ -192,10 +203,14 @@ def read_results(
     """Describe the hrr and devc files of a case, or one column over a time window."""
     folder = Path(directory)
     if not folder.is_dir():
-        raise ResultsError(f"directory not found: {folder}")
-    files = result_files(folder, chid)
+        raise ResultsError(f"directory not found: {folder.name}")
+    files = result_files(folder, chid, kinds)
     if not files:
-        raise ResultsError(f"no {chid}_hrr.csv or {chid}_devc.csv in {folder}")
+        names = " or ".join(f"{chid}_{kind}.csv" for kind in kinds)
+        raise ResultsError(
+            f"no {names} in this directory. Check the CHID (&HEAD CHID of the "
+            "input file) and that FDS has run in this folder."
+        )
     tables = [
         (kind, read_fds_csv(path)) for kind, paths in files.items() for path in paths
     ]
@@ -212,5 +227,7 @@ def read_results(
             return report
     available = [name for _, table in tables for name in table.names[1:]]
     raise ResultsError(
-        f"column '{column}' not found; available: {', '.join(available[:50])}"
+        f"column '{column}' not found. Column names are case sensitive; "
+        f"available: {', '.join(available[:50])}"
+        + (f" (and {len(available) - 50} more)" if len(available) > 50 else "")
     )

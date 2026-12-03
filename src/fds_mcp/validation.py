@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 from .fires import characteristic_diameter, find_fires, resolution_category
 from .geometry import (
@@ -23,8 +24,10 @@ from .geometry import (
 from .parser import FDSParseError, NamelistRecord, base_name, parse_file
 from .reference import PREDEFINED_SURF_IDS, load_reference
 
-LEVELS = ("error", "warning", "info")
+Level = Literal["error", "warning", "info"]
+LEVELS: tuple[Level, ...] = ("error", "warning", "info")
 MAX_SUMMARY_ISSUES = 20
+MAX_REPORTED_ISSUES = 100
 
 # Parameters that refer to the ID of another record, mapped to that record's group.
 REFERENCE_TARGETS = {
@@ -61,14 +64,18 @@ class Issue:
         return f"[{self.level}] {where}{group}: {self.message}"
 
 
-def validate_file(path: str | Path) -> dict[str, object]:
-    """Parse and check an FDS input file; return the structured report."""
+def validate_file(path: str | Path, min_level: Level = "info") -> dict[str, object]:
+    """Parse and check an FDS input file; return the structured report.
+
+    ``min_level`` keeps only issues at that level or more severe in ``issues`` and in
+    the summary; ``counts`` always covers every issue.
+    """
     try:
         records = parse_file(path)
     except FDSParseError as error:
         issue = Issue("error", "parse-error", error.reason, error.line)
-        return build_report(path, [issue])
-    return build_report(path, validate_records(records))
+        return build_report(path, [issue], min_level)
+    return build_report(path, validate_records(records), min_level)
 
 
 def validate_records(records: list[NamelistRecord]) -> list[Issue]:
@@ -86,17 +93,23 @@ def validate_records(records: list[NamelistRecord]) -> list[Issue]:
     )
 
 
-def build_report(path: str | Path, issues: list[Issue]) -> dict[str, object]:
-    """Assemble the report: counts, issues and a readable summary."""
+def build_report(
+    path: str | Path, issues: list[Issue], min_level: Level = "info"
+) -> dict[str, object]:
+    """Assemble the report: counts, the kept issues (bounded) and a readable summary."""
     counts = {level: sum(issue.level == level for issue in issues) for level in LEVELS}
-    return {
+    kept = [i for i in issues if LEVELS.index(i.level) <= LEVELS.index(min_level)]
+    report: dict[str, object] = {
         "path": str(path),
         "fds_reference_version": load_reference().fds_version,
         "valid": counts["error"] == 0,
         "counts": counts,
-        "issues": [asdict(issue) for issue in issues],
-        "summary": summarize_issues(Path(path).name, counts, issues),
+        "issues": [asdict(issue) for issue in kept[:MAX_REPORTED_ISSUES]],
+        "summary": summarize_issues(Path(path).name, counts, kept),
     }
+    if len(kept) > MAX_REPORTED_ISSUES:
+        report["issues_omitted"] = len(kept) - MAX_REPORTED_ISSUES
+    return report
 
 
 def summarize_issues(name: str, counts: dict[str, int], issues: list[Issue]) -> str:

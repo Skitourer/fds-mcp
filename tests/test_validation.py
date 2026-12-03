@@ -174,3 +174,22 @@ def test_summary_is_bounded(write_fds: WriteFds) -> None:
     summary = str(report["summary"])
     assert summary.startswith("case.fds: OK")
     assert "more in 'issues'" in summary
+
+
+def test_min_level_filters_issues_but_not_counts(write_fds: WriteFds) -> None:
+    text = (
+        MINIMAL_CASE
+        + "&OBST XB=5,6,5,6,5,6 /\n&OBST XB=0,.1,0,.1,0,.1, SURF_ID='NOPE' /\n"
+    )
+    path = write_fds(text)
+    errors_only = validate_file(path, "error")
+    assert _codes(errors_only) == ["undefined-reference"]
+    assert errors_only["counts"] == {"error": 1, "warning": 1, "info": 1}
+    assert len(_codes(validate_file(path, "warning"))) == 2
+
+
+def test_reported_issues_are_capped(write_fds: WriteFds) -> None:
+    many = "".join(f"&OBST XB=5,6,5,6,5,6, ID='o{index}' /\n" for index in range(120))
+    report = validate_file(write_fds(MINIMAL_CASE + many))
+    assert len(_all_issues(report)) == 100
+    assert report["issues_omitted"] == 21

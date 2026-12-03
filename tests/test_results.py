@@ -57,9 +57,12 @@ def test_wide_devc_file_statistics_are_bounded() -> None:
 
 
 def test_unknown_column_and_missing_files(tmp_path: Path) -> None:
-    with pytest.raises(ResultsError, match="not found; available"):
+    with pytest.raises(ResultsError, match="case sensitive; available"):
         read_results(RESULTS_DIR, FM_CHID, column="NOPE")
-    with pytest.raises(ResultsError, match=r"no missing_hrr\.csv"):
+    with pytest.raises(
+        ResultsError,
+        match=r"no missing_hrr\.csv or missing_devc\.csv in this directory",
+    ):
         read_results(RESULTS_DIR, "missing")
     with pytest.raises(ResultsError, match="directory not found"):
         read_results(tmp_path / "absent", "x")
@@ -105,3 +108,26 @@ def test_preview_rows_never_overlap(rows: int, head: int, tail: int) -> None:
     hrr = _files(read_results(RESULTS_DIR, FM_CHID, preview_rows=rows))[0]
     assert len(hrr["preview"]["first_rows"]) == head
     assert len(hrr["preview"]["last_rows"]) == tail
+
+
+def test_kinds_select_files() -> None:
+    report = read_results(RESULTS_DIR, FM_CHID, kinds=("devc",))
+    assert [file["kind"] for file in _files(report)] == ["devc"]
+    with pytest.raises(ResultsError, match=r"no ATF_Corridors_050_kW_hrr\.csv in"):
+        read_results(RESULTS_DIR, "ATF_Corridors_050_kW", kinds=("hrr",))
+
+
+def test_long_column_list_is_shortened() -> None:
+    with pytest.raises(ResultsError, match=r"and 58 more"):
+        read_results(RESULTS_DIR, "ATF_Corridors_050_kW", column="NOPE")
+
+
+def test_symbolic_links_leaving_the_folder_are_ignored(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret_hrr.csv").write_text("s,kW\nTime,HRR\n0,1\n")
+    case = tmp_path / "case"
+    case.mkdir()
+    (case / "secret_hrr.csv").symlink_to(outside / "secret_hrr.csv")
+    with pytest.raises(ResultsError, match="no secret_hrr"):
+        read_results(case, "secret")

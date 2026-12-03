@@ -31,6 +31,7 @@ class FDSParseError(ValueError):
     """Raised when a namelist record cannot be read; carries the 1-based line number."""
 
     def __init__(self, message: str, line: int) -> None:
+        """Store the reason and the line number."""
         super().__init__(f"line {line}: {message}")
         self.line = line
         self.reason = message
