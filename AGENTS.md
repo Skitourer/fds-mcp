@@ -334,5 +334,11 @@ tested through `httpx.ASGITransport`.
 - Deliverable: PyPI package `fds-mcp-server`, run with `uvx fds-mcp-server`, published
   by a GitHub release (trusted publishing) that release-please creates with a dedicated
   GitHub App (ADR 0004).
-- Not decided yet: professional network constraints, generated API reference,
-  repository settings. 2FA: not applicable (no accounts; HTTP uses a static token).
+- Repository settings (applied 2026-12): squash merge only (PR title, commit details
+  kept), head branches deleted after merge; ruleset `main` without bypass (no deletion,
+  no force push, linear history, PR with squash only, the 5 CI checks required); secret
+  scanning and push protection, Dependabot alerts and security updates, CodeQL default
+  setup, private vulnerability reporting; read-only workflow token, Actions cannot
+  create or approve PRs; wiki and projects off. Environment `pypi` for PyPI publishing.
+- Not decided yet: professional network constraints, generated API reference.
+  2FA: not applicable (no accounts; HTTP uses a static token).
