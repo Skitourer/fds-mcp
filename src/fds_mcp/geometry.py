@@ -27,6 +27,7 @@ class Mesh:
     ijk: tuple[int, int, int]
     line: int
     mesh_id: str | None = None
+    mpi_process: int | None = None
 
     @property
     def cell_count(self) -> int:
@@ -72,6 +73,25 @@ class Domain:
             min(box[4] for box in boxes),
             max(box[5] for box in boxes),
         )
+
+    def process_loads(self) -> list[tuple[int, list[Mesh]]]:
+        """Cells and meshes of each MPI process, largest load first.
+
+        Meshes are grouped by MPI_PROCESS when every mesh sets it; otherwise each mesh
+        is assumed to run on its own process, the usual way of launching FDS with MPI
+        (FDS User Guide, "Multiple Meshes").
+        """
+        groups: dict[int, list[Mesh]] = {}
+        if all(mesh.mpi_process is not None for mesh in self.meshes):
+            for mesh in self.meshes:
+                groups.setdefault(mesh.mpi_process or 0, []).append(mesh)
+        else:
+            groups = {index: [mesh] for index, mesh in enumerate(self.meshes)}
+        loads = [
+            (sum(mesh.cell_count for mesh in meshes), meshes)
+            for meshes in groups.values()
+        ]
+        return sorted(loads, key=lambda load: load[0], reverse=True)
 
     def meshes_containing(self, point: Point) -> list[Mesh]:
         """Meshes whose closed box contains the point."""
@@ -251,9 +271,17 @@ def build_domain(records: list[NamelistRecord]) -> Domain:
             notes.append(
                 f"MESH at line {record.line}: MULT_ID '{mult_id}' not defined."
             )
+        mpi_process = record.number("MPI_PROCESS")
+        # MULT copies keep the MPI_PROCESS of their MESH line (Source/read.f90, READ_MESH).
         for xb in replicate(normalise_box(xb_values), record, mults):
             meshes.append(
-                Mesh(xb=xb, ijk=ijk, line=record.line, mesh_id=record.text("ID"))
+                Mesh(
+                    xb=xb,
+                    ijk=ijk,
+                    line=record.line,
+                    mesh_id=record.text("ID"),
+                    mpi_process=None if mpi_process is None else int(mpi_process),
+                )
             )
     if any(record.group in {"TRNX", "TRNY", "TRNZ"} for record in records):
         notes.append("Stretched grid (TRNX/TRNY/TRNZ): cell sizes are averages.")

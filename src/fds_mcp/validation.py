@@ -43,6 +43,11 @@ REFERENCE_TARGETS = {
 }
 # Groups whose IDs must be unique (RAMP lines repeat their ID on purpose).
 UNIQUE_ID_GROUPS = ("SURF", "MATL", "PROP", "CTRL", "DEVC", "PART", "MULT", "MESH")
+# The FDS User Guide ("Multiple Meshes") asks for a comparable number of cells per MPI
+# process but gives no figure. Project choice: report when the largest process holds
+# at least 1.5 times the mean load, i.e. processes idle a third of each time step on
+# average.
+IMBALANCE_RATIO = 1.5
 # VENT placement keywords that replace XB (whole domain or mesh face, or a plane).
 VENT_PLACEMENT_KEYWORDS = ("DB", "MB", "PBX", "PBY", "PBZ")
 
@@ -88,6 +93,7 @@ def validate_records(records: list[NamelistRecord]) -> list[Issue]:
     issues += check_references(records)
     issues += check_duplicate_ids(records)
     issues += check_resolution(records, domain)
+    issues += check_mesh_balance(domain)
     return sorted(
         issues, key=lambda issue: (LEVELS.index(issue.level), issue.line or 0)
     )
@@ -493,6 +499,29 @@ def check_resolution(records: list[NamelistRecord], domain: Domain) -> list[Issu
             message += ". " + " ".join(fire.notes)
         issues.append(Issue(level, "resolution", message, fire.surf_line, "SURF"))
     return issues
+
+
+def check_mesh_balance(domain: Domain) -> list[Issue]:
+    """Uneven cell counts across MPI processes, which leave most processes idle."""
+    loads = domain.process_loads()
+    if len(loads) < 2:
+        return []
+    largest, meshes = loads[0]
+    mean = sum(cells for cells, _ in loads) / len(loads)
+    if largest < IMBALANCE_RATIO * mean:
+        return []
+    idle = 1 - mean / largest
+    lines = sorted({mesh.line for mesh in meshes})
+    where = ", ".join(str(line) for line in lines[:5])
+    message = (
+        f"unbalanced meshes: the largest MPI process has {largest} cells "
+        f"(MESH line {where}), {largest / mean:.1f} times the mean of "
+        f"{mean:.0f} over {len(loads)} processes; the others wait about "
+        f"{idle:.0%} of each time step. Split the largest mesh, or group small "
+        "meshes on one process with MPI_PROCESS, so that each process has a "
+        "comparable number of cells."
+    )
+    return [Issue("info", "mesh-imbalance", message, lines[0], "MESH")]
 
 
 def _defined_ids(records: list[NamelistRecord]) -> dict[str, set[str]]:

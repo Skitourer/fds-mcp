@@ -193,3 +193,44 @@ def test_reported_issues_are_capped(write_fds: WriteFds) -> None:
     report = validate_file(write_fds(MINIMAL_CASE + many))
     assert len(_all_issues(report)) == 100
     assert report["issues_omitted"] == 21
+
+
+def _balance_case(meshes: str) -> str:
+    return MINIMAL_CASE.replace("&MESH IJK=40,40,40, XB=0,1,0,1,0,1 /\n", meshes)
+
+
+def test_balanced_meshes_are_not_reported(write_fds: WriteFds) -> None:
+    text = _balance_case(
+        "&MULT ID='m', DX=0.5, I_UPPER=1 /\n"
+        "&MESH IJK=20,40,40, XB=0,0.5,0,1,0,1, MULT_ID='m' /\n"
+    )
+    assert "mesh-imbalance" not in _codes(validate_file(write_fds(text)))
+
+
+def test_unbalanced_meshes_are_reported(write_fds: WriteFds) -> None:
+    text = _balance_case(
+        "&MESH IJK=40,40,40, XB=0,1,0,1,0,1 /\n"
+        "&MESH IJK=10,10,10, XB=1,2,0,1,0,1 /\n"
+        "&MESH IJK=10,10,10, XB=2,3,0,1,0,1 /\n"
+    )
+    issue = _issue(validate_file(write_fds(text)), "mesh-imbalance")
+    assert issue["level"] == "info"
+    assert issue["line"] == 2
+    assert "64000 cells" in str(issue["message"])
+    assert "MPI_PROCESS" in str(issue["message"])
+
+
+def test_mpi_process_grouping_balances_small_meshes(write_fds: WriteFds) -> None:
+    small = "".join(
+        f"&MESH IJK=20,20,40, XB={x},{x + 0.5},0,0.5,0,1, MPI_PROCESS=1 /\n"
+        for x in (1, 1.5)
+    )
+    text = _balance_case(
+        "&MESH IJK=40,40,40, XB=0,1,0,1,0,1, MPI_PROCESS=0 /\n"
+        + small
+        + "&MESH IJK=20,20,40, XB=1,1.5,0.5,1,0,1, MPI_PROCESS=1 /\n"
+        + "&MESH IJK=20,20,40, XB=1.5,2,0.5,1,0,1, MPI_PROCESS=1 /\n"
+    )
+    assert "mesh-imbalance" not in _codes(validate_file(write_fds(text)))
+    unbalanced = text.replace("MPI_PROCESS=1 /", "/")
+    assert "mesh-imbalance" in _codes(validate_file(write_fds(unbalanced)))

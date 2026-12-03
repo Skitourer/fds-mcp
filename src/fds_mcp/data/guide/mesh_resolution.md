@@ -38,3 +38,9 @@ Other mesh rules:
   instability (FDS User Guide).
 - Abutting meshes should have cells of the same cross-section, or integer ratios
   (FDS User Guide, "Mesh Alignment"); avoid placing the fire across a mesh boundary.
+- Parallel runs (MPI): give each MPI process a comparable number of cells, otherwise
+  most processes sit idle waiting for the one with the largest mesh at every time step
+  (FDS User Guide, "Multiple Meshes"). Split large meshes, or group small ones on one
+  process with MPI_PROCESS on &MESH. fds_validate_input reports `mesh-imbalance` when
+  the largest process holds 1.5 times the mean load or more (a project threshold: the
+  User Guide gives no figure).

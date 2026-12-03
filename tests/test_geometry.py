@@ -68,3 +68,26 @@ def test_domain_notes() -> None:
     domain = build_domain(records)
     assert len(domain.meshes) == 1
     assert len(domain.notes) == 3
+
+
+def test_process_loads_one_process_per_mesh_by_default() -> None:
+    domain = build_domain(
+        parse_text(
+            "&MESH IJK=10,10,10, XB=0,1,0,1,0,1 /\n"
+            "&MESH IJK=20,10,10, XB=1,2,0,1,0,1, MPI_PROCESS=1 /\n"
+        )
+    )
+    assert [cells for cells, _ in domain.process_loads()] == [2000, 1000]
+
+
+def test_process_loads_group_by_mpi_process_with_mult_copies() -> None:
+    domain = build_domain(
+        parse_text(
+            "&MULT ID='row', DX=1, I_UPPER=2 /\n"
+            "&MESH IJK=10,10,10, XB=0,1,0,1,0,1, MULT_ID='row', MPI_PROCESS=0 /\n"
+            "&MESH IJK=10,10,10, XB=0,1,1,2,0,1, MPI_PROCESS=1 /\n"
+        )
+    )
+    loads = domain.process_loads()
+    assert [(cells, len(meshes)) for cells, meshes in loads] == [(3000, 3), (1000, 1)]
+    assert {mesh.mpi_process for mesh in loads[0][1]} == {0}
