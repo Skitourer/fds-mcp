@@ -98,3 +98,10 @@ def test_malformed_files(tmp_path: Path) -> None:
     (tmp_path / "c_hrr.csv").write_text("s,kW\nTime,HRR\n0\n1,2\n")
     with pytest.raises(ResultsError, match="line 3"):
         read_results(tmp_path, "c")
+
+
+@pytest.mark.parametrize(("rows", "head", "tail"), [(0, 0, 0), (3, 3, 3), (100, 66, 0)])
+def test_preview_rows_never_overlap(rows: int, head: int, tail: int) -> None:
+    hrr = _files(read_results(RESULTS_DIR, FM_CHID, preview_rows=rows))[0]
+    assert len(hrr["preview"]["first_rows"]) == head
+    assert len(hrr["preview"]["last_rows"]) == tail

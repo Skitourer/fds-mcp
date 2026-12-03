@@ -126,11 +126,8 @@ def describe_table(
     stat_indices = range(1, min(len(table.names), MAX_STAT_COLUMNS + 1))
     shown = min(len(table.names), preview_columns + 1)
     head = table.rows[:preview_rows]
-    tail = (
-        table.rows[-preview_rows:]
-        if len(table.rows) > 2 * preview_rows
-        else table.rows[preview_rows:]
-    )
+    # The last rows never repeat the first ones (short files, preview_rows=0).
+    tail = table.rows[max(preview_rows, len(table.rows) - preview_rows) :]
     description: dict[str, object] = {
         "file": table.path.name,
         "kind": kind,
