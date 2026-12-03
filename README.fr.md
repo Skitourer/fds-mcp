@@ -46,7 +46,7 @@ uvx fds-mcp-server --help
 La distribution PyPI s'appelle **`fds-mcp-server`** (le nom `fds-mcp` appartient à un
 projet sans rapport) ; le paquet installe les deux commandes `fds-mcp-server` et
 `fds-mcp`. Avant la première publication sur PyPI, passer par le dépôt :
-`uvx --from git+https://github.com/Skitourer/fds-mcp fds-mcp-server`.
+`uvx --from git+https://github.com/Skitourer/fds-mcp-server fds-mcp-server`.
 
 Options : `--workspace DOSSIER` (seuls les fichiers de ce dossier sont accessibles ;
 aussi `FDS_MCP_WORKSPACE`), `--http`, `--host`, `--port` (voir
@@ -177,7 +177,7 @@ comme Bearer token dans « Authentication ». Depuis un clone,
 ## Développement
 
 ```bash
-git clone https://github.com/Skitourer/fds-mcp.git && cd fds-mcp
+git clone https://github.com/Skitourer/fds-mcp-server.git && cd fds-mcp-server
 uv sync
 uv run poe check     # ruff, format, pyright strict, pytest + couverture (comme la CI)
 ```

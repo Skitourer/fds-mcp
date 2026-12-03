@@ -2,7 +2,7 @@ name: Publish to PyPI
 
 # Runs when a GitHub release is published. PyPI must first trust this workflow:
 # pypi.org > Account > Publishing > add a pending publisher for project
-# "fds-mcp-server", repository Skitourer/fds-mcp, workflow publish.yml, environment pypi.
+# "fds-mcp-server", repository Skitourer/fds-mcp-server, workflow publish.yml, environment pypi.
 on:
   release:
     types: [published]

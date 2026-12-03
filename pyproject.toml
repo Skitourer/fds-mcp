@@ -26,9 +26,9 @@ classifiers = [
 dependencies = ["mcp[cli]>=1.27,<2"]
 
 [project.urls]
-Homepage = "https://github.com/Skitourer/fds-mcp"
-Repository = "https://github.com/Skitourer/fds-mcp"
-Issues = "https://github.com/Skitourer/fds-mcp/issues"
+Homepage = "https://github.com/Skitourer/fds-mcp-server"
+Repository = "https://github.com/Skitourer/fds-mcp-server"
+Issues = "https://github.com/Skitourer/fds-mcp-server/issues"
 
 [project.scripts]
 fds-mcp-server = "fds_mcp.server:main"

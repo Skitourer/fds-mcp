@@ -1,7 +1,7 @@
 # Security policy
 
 Please report vulnerabilities privately through GitHub's
-[private vulnerability reporting](https://github.com/Skitourer/fds-mcp/security/advisories/new),
+[private vulnerability reporting](https://github.com/Skitourer/fds-mcp-server/security/advisories/new),
 not in public issues.
 
 Security model (details in the README, "HTTP transport"):
