@@ -1,0 +1,57 @@
+"""Shared fixtures: test data paths, temporary input files, in-process tool calls."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from mcp.server.fastmcp import FastMCP
+
+from fds_mcp.server import build_server
+
+DATA_DIR = Path(__file__).parent / "data"
+INPUT_FILES = sorted((DATA_DIR / "inputs").rglob("*.fds"))
+RESULTS_DIR = DATA_DIR / "results"
+OUT_DIR = DATA_DIR / "out"
+
+MINIMAL_CASE = """\
+&HEAD CHID='mini', TITLE='Minimal case' /
+&MESH IJK=40,40,40, XB=0,1,0,1,0,1 /
+&TIME T_END=10. /
+&SURF ID='FIRE', HRRPUA=500. /
+&VENT XB=0.4,0.6,0.4,0.6,0,0, SURF_ID='FIRE' /
+&TAIL /
+"""
+
+
+@pytest.fixture
+def write_fds(tmp_path: Path) -> Callable[[str], Path]:
+    """Write an input file in a temporary directory and return its path."""
+
+    def _write(text: str, name: str = "case.fds") -> Path:
+        path = tmp_path / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    return _write
+
+
+@pytest.fixture
+def server() -> FastMCP:
+    return build_server()
+
+
+@pytest.fixture
+def call(server: FastMCP) -> Callable[..., dict[str, object]]:
+    """Call a tool in process and return its structured result."""
+
+    def _call(tool: str, **arguments: object) -> dict[str, object]:
+        result = asyncio.run(server.call_tool(tool, arguments))
+        assert isinstance(result, tuple)
+        structured = result[1]
+        assert isinstance(structured, dict)
+        return structured
+
+    return _call
