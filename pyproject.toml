@@ -1,13 +1,13 @@
 [project]
-name = "fds-mcp"
+name = "fds-mcp-server"
 version = "0.1.0"
-description = "MCP server for Fire Dynamics Simulator (FDS, NIST): validate and summarise inputs, read results."
+description = "MCP server for Fire Dynamics Simulator (FDS, NIST): validate and summarise inputs, read results. Works with any MCP client."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Skitourer" }]
-keywords = ["fds", "fire", "cfd", "simulation", "fire-safety", "mcp", "server"]
+keywords = ["fds", "fire-dynamics-simulator", "fire", "cfd", "fire-safety", "mcp", "model-context-protocol"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -19,15 +19,19 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Environment :: Console",
 ]
 # FastMCP lives in mcp 1.x; mcp 2.x renamed it MCPServer (see docs/adr/0001).
 dependencies = ["mcp[cli]>=1.27,<2"]
 
 [project.urls]
+Homepage = "https://github.com/Skitourer/fds-mcp"
 Repository = "https://github.com/Skitourer/fds-mcp"
 Issues = "https://github.com/Skitourer/fds-mcp/issues"
 
 [project.scripts]
+fds-mcp-server = "fds_mcp.server:main"
 fds-mcp = "fds_mcp.server:main"
 
 [dependency-groups]
@@ -57,7 +61,7 @@ select = ["E", "W", "F", "I", "B", "C4", "UP", "D", "S", "SIM", "PTH", "RUF"]
 ignore = ["E501", "D401"]
 
 [tool.ruff.lint.pydocstyle]
-convention = "numpy"
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D100", "D101", "D102", "D103", "D104", "S101"]

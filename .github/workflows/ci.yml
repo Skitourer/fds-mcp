@@ -27,6 +27,11 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       - run: uv run pytest --cov
+      - name: Build and run the package as uvx would
+        shell: bash
+        run: |
+          uv build
+          uvx --from "$(ls dist/*.whl)" fds-mcp-server --version
 
   secrets:
     name: Secret scan
