@@ -33,6 +33,20 @@ jobs:
           uv build
           uvx --from "$(ls dist/*.whl)" fds-mcp-server --version
 
+  fds:
+    name: FDS (Linux)
+    runs-on: ubuntu-latest
+    # Real FDS 6.11.2 from the openbcl/fds image, pinned by digest
+    # (docs/adr/0005-real-fds-in-ci-with-docker.md).
+    container: openbcl/fds:6.11.2@sha256:a42ec854526830fbd2d19dfe4a017d60cfd002d37880a3f9d8ca3f7d4a8ae9cb
+    env:
+      FDS_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - run: uv run pytest -m fds -p no:cacheprovider -rs
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

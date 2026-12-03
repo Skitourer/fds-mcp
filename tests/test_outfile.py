@@ -74,3 +74,20 @@ def test_overflowed_fields_and_warnings() -> None:
     assert status.progress is None
     assert status.warnings == ["WARNING: DEVC tc is not within any mesh."]
     assert status.state == "running"
+
+
+def test_real_outputs_of_fds_6_11_2() -> None:
+    completed = parse_out_file(OUT_DIR / "real_completed.out")
+    assert completed.state == "completed"
+    assert (completed.chid, completed.total_cells) == ("tiny", 1000)
+    assert completed.revision == "FDS-6.11.2-0-g8e4c2c4-release"
+    assert completed.simulated_time_s == 1.0
+    assert completed.progress == 1.0
+    stopped = parse_out_file(OUT_DIR / "real_stopped.out")
+    assert stopped.state == "stopped by user"
+    assert stopped.stop_message == "STOP: FDS stopped by user (CHID: tiny_stop)"
+    assert stopped.progress == pytest.approx(2.48617 / 60)
+    running = parse_out_file(OUT_DIR / "real_running.out")
+    assert running.state == "running"
+    assert running.stop_message is None
+    assert running.time_step == 40

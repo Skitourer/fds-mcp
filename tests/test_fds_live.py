@@ -1,0 +1,128 @@
+"""Integration tests against a real FDS executable.
+
+They run only where FDS is available (``FDS_EXECUTABLE`` or ``fds`` on the PATH), such
+as the ``FDS (Linux)`` CI job that runs in the FDS Docker image; elsewhere they are
+skipped. Each case simulates about one second on a 1000-cell mesh.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from fds_mcp.outfile import parse_out_file
+from fds_mcp.results import read_results
+from fds_mcp.validation import validate_file
+
+from .conftest import DATA_DIR
+
+pytestmark = pytest.mark.fds
+
+TINY_CASE = DATA_DIR / "fds_runs" / "tiny.fds"
+RUN_TIMEOUT_S = 300
+
+
+@pytest.fixture
+def fds_executable() -> str:
+    """Path of the FDS executable, or skip the test."""
+    executable = os.environ.get("FDS_EXECUTABLE") or shutil.which("fds")
+    if not executable:
+        message = "FDS not installed: set FDS_EXECUTABLE or put fds on the PATH"
+        # The CI job that provides FDS sets FDS_REQUIRED so a broken image fails
+        # instead of silently skipping every test.
+        if os.environ.get("FDS_REQUIRED"):
+            pytest.fail(message)
+        pytest.skip(message)
+    return executable
+
+
+def _case(tmp_path: Path, chid: str, t_end: float = 1.0) -> Path:
+    text = TINY_CASE.read_text(encoding="utf-8")
+    text = text.replace("CHID='tiny'", f"CHID='{chid}'").replace(
+        "T_END=1.", f"T_END={t_end:g}."
+    )
+    path = tmp_path / f"{chid}.fds"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _run(executable: str, case: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        [executable, case.name],
+        cwd=case.parent,
+        capture_output=True,
+        text=True,
+        timeout=RUN_TIMEOUT_S,
+        check=False,
+    )
+
+
+def test_completed_run_is_read_by_every_parser(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    case = _case(tmp_path, "live")
+    assert validate_file(case)["valid"]
+    result = _run(fds_executable, case)
+    assert result.returncode == 0, result.stderr[-2000:]
+    status = parse_out_file(tmp_path / "live.out")
+    assert status.state == "completed"
+    assert status.revision is not None and status.revision.startswith("FDS-6.")
+    assert status.total_cells == 1000
+    assert status.simulated_time_s == pytest.approx(1.0)
+    assert status.progress == 1.0
+    report: Any = read_results(tmp_path, "live")
+    hrr = report["files"][0]["columns"][0]
+    assert hrr["name"] == "HRR"
+    assert hrr["max"] > 0
+
+
+def test_stop_file_ends_a_running_simulation(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    case = _case(tmp_path, "live_stop", t_end=600)
+    out_file = tmp_path / "live_stop.out"
+    process = subprocess.Popen(  # noqa: S603 - fixed argument list, no shell
+        [fds_executable, case.name],
+        cwd=tmp_path,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + RUN_TIMEOUT_S
+        while not (out_file.exists() and parse_out_file(out_file).time_step):
+            assert time.monotonic() < deadline, "FDS did not start time stepping"
+            time.sleep(0.2)
+        assert parse_out_file(out_file).state == "running"
+        # FDS checks for CHID.stop at every time step (FDS User Guide, "Stopping and
+        # Restarting Calculations").
+        (tmp_path / "live_stop.stop").touch()
+        process.wait(timeout=RUN_TIMEOUT_S)
+    finally:
+        if process.poll() is None:
+            process.kill()
+    status = parse_out_file(out_file)
+    assert status.state == "stopped by user"
+    assert status.simulated_time_s is not None and status.simulated_time_s < 600
+
+
+def test_setup_error_is_only_on_standard_error(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    case = _case(tmp_path, "live_error")
+    case.write_text(
+        case.read_text(encoding="utf-8").replace("SURF_ID='BURNER'", "SURF_ID='NOPE'"),
+        encoding="utf-8",
+    )
+    result = _run(fds_executable, case)
+    # FDS 6.11.2 exits with code 0 and writes no CHID.out for an input error: a
+    # status check must read the process's standard error, not only the exit code
+    # and CHID.out.
+    assert "ERROR(812): VENT 1 SURF_ID NOPE not found." in result.stderr
+    assert "FDS was improperly set-up" in result.stderr
+    assert not (tmp_path / "live_error.out").exists()

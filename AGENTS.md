@@ -257,8 +257,10 @@ MCP server (Python, FastMCP from the official `mcp` SDK 1.x) for Fire Dynamics S
 (FDS, NIST), usable from **any MCP client** (Claude, Copilot/VS Code, Cursor, ChatGPT,
 Gemini CLI, local models). It validates and summarises `.fds` input files, reads
 `_hrr.csv` / `_devc.csv` results and serves an FDS modelling guide. Running FDS
-(`fds_run_simulation`, `fds_get_status`, `fds_stop_simulation`) is stubbed: FDS is not
-installed in cloud sessions; execution will be developed on the user's Windows PC.
+(`fds_run_simulation`, `fds_get_status`, `fds_stop_simulation`) is stubbed. FDS is not
+installed in cloud sessions: tests that run it (`fds` marker) use the `openbcl/fds`
+Docker image in CI (ADR 0005); in a cloud session, start `dockerd` to use the same
+image.
 PyPI distribution: `fds-mcp-server` (`fds-mcp` is taken); commands `fds-mcp-server` and
 `fds-mcp`.
 
@@ -280,6 +282,7 @@ uv run fds-mcp               # stdio server
 FDS_MCP_TOKEN=... uv run fds-mcp --http --workspace DIR   # HTTP server on 127.0.0.1:8000/mcp
 uv run mcp dev src/fds_mcp/server.py   # MCP Inspector on the working copy
 uv run poe check             # lint + format check + pyright + tests (same as CI)
+uv run pytest -m fds         # tests that run a real FDS (FDS_EXECUTABLE or fds on PATH)
 uv run poe format            # format
 uv build                     # wheel + sdist (published by .github/workflows/publish.yml)
 uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z   # refresh reference

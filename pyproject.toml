@@ -75,7 +75,9 @@ typeCheckingMode = "strict"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--tb=short"
-markers = ["local: needs a real FDS installation (skipped in the cloud and in CI)"]
+markers = [
+    "fds: runs a real FDS executable (FDS_EXECUTABLE or fds on PATH); skipped without one",
+]
 
 [tool.coverage.run]
 source = ["src/fds_mcp"]

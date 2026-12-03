@@ -7,9 +7,13 @@
 | `inputs/Fires/`, `inputs/Flowfields/` | all `.fds` of `Verification/Fires` and `Verification/Flowfields`, [firemodels/fds](https://github.com/firemodels/fds) | tag `FDS-6.11.2` (8e4c2c4) |
 | `inputs/Validation/` | `Validation/FM_Burner/FDS_Input_Files/FM_15cm_Burner_C3H8_2cm.fds` and `Validation/ATF_Corridors/FDS_Input_Files/ATF_Corridors_050_kW.fds`, same repository | tag `FDS-6.11.2` |
 | `results/` | real FDS outputs (`_hrr.csv`, `_devc.csv`) of those two validation cases, [firemodels/out](https://github.com/firemodels/out) (`FM_Burner/`, `ATF_Corridors/`); the `_git.txt` files give the FDS build that produced them | out@3ab71ad |
-| `out/` | **synthetic** `.out` files written for this project, following the formats of FDS `Source/dump.f90` and `Source/main.f90` and the example in the FDS User Guide ("Diagnostic Output"); no real `.out` file is published in the FDS repositories | – |
+| `out/` (except `real_*`) | **synthetic** `.out` files written for this project, following the formats of FDS `Source/dump.f90` and `Source/main.f90` and the example in the FDS User Guide ("Diagnostic Output"); no real `.out` file is published in the FDS repositories | – |
+| `fds_runs/tiny.fds` | written for this project: 1000-cell burner case used by the tests that run FDS | – |
+| `out/real_*.out` | real outputs of `fds_runs/tiny.fds` (CHID `tiny`, and `tiny_stop` with `T_END=60` stopped by a `.stop` file; `real_running.out` is a copy taken during that run), produced in the Docker image `openbcl/fds:6.11.2` (see ADR 0005) | FDS-6.11.2-0-g8e4c2c4 |
 
 Files are copied unmodified.
+
+The `real_*.out` files carry the date of their run and no machine name or path.
 
 ## Licence
 
