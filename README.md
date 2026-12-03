@@ -180,8 +180,10 @@ uv run poe check     # ruff, format, pyright strict, pytest + coverage (same as 
 - Test data (FDS verification and validation cases, NIST public domain):
   [tests/data/README.md](tests/data/README.md).
 - New FDS release: `uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z`.
-- Release: publishing a GitHub release runs `.github/workflows/publish.yml` (PyPI
-  trusted publishing).
+- Release: release-please keeps a release PR (version, `CHANGELOG.md`) up to date from
+  the Conventional Commits on `main`; merging it creates the GitHub release, which
+  publishes to PyPI through `.github/workflows/publish.yml` (trusted publishing). See
+  [ADR 0004](docs/adr/0004-release-please-with-a-github-app.md).
 
 ## Roadmap
 

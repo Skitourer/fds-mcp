@@ -332,6 +332,7 @@ tested through `httpx.ASGITransport`.
   the user's Windows 11 PC (VS Code) for FDS runs.
 - FDS reference version: FDS-6.11.2 (namelists extracted from its `Source/`).
 - Deliverable: PyPI package `fds-mcp-server`, run with `uvx fds-mcp-server`, published
-  by a GitHub release (trusted publishing).
+  by a GitHub release (trusted publishing) that release-please creates with a dedicated
+  GitHub App (ADR 0004).
 - Not decided yet: professional network constraints, generated API reference,
   repository settings. 2FA: not applicable (no accounts; HTTP uses a static token).
