@@ -28,6 +28,25 @@ MINIMAL_CASE = """\
 """
 
 
+# Windows refuses symbolic links without Developer Mode or administrator rights.
+SYMLINK_PRIVILEGE_NOT_HELD = 1314
+
+
+@pytest.fixture
+def symlink() -> Callable[[Path, Path], None]:
+    """Create a symbolic link ``link`` -> ``target``, or skip where the OS refuses."""
+
+    def _link(link: Path, target: Path) -> None:
+        try:
+            link.symlink_to(target)
+        except OSError as error:
+            if getattr(error, "winerror", None) != SYMLINK_PRIVILEGE_NOT_HELD:
+                raise
+            pytest.skip("symbolic links not allowed: enable Windows Developer Mode")
+
+    return _link
+
+
 @pytest.fixture
 def write_fds(tmp_path: Path) -> Callable[[str], Path]:
     """Write an input file in a temporary directory and return its path."""

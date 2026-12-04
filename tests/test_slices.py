@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import struct
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -141,7 +142,9 @@ def test_case_without_slices(tmp_path: Path) -> None:
     assert "No structured slice" in report["note"]
 
 
-def test_slice_files_outside_the_folder_are_refused(tmp_path: Path) -> None:
+def test_slice_files_outside_the_folder_are_refused(
+    tmp_path: Path, symlink: Callable[[Path, Path], None]
+) -> None:
     folder = (
         _copy_case(tmp_path / "case")
         if (tmp_path / "case").mkdir() is None
@@ -154,7 +157,7 @@ def test_slice_files_outside_the_folder_are_refused(tmp_path: Path) -> None:
     with pytest.raises(SliceError, match="missing from the results folder"):
         read_slice(folder, "slices", 3)
     (folder / "slices_1_3.sf").unlink()
-    (folder / "slices_1_3.sf").symlink_to(outside)
+    symlink(folder / "slices_1_3.sf", outside)
     smv.write_text(smv.read_text().replace(" ../outside.sf", " slices_1_3.sf"))
     with pytest.raises(SliceError, match="missing from the results folder"):
         read_slice(folder, "slices", 3)

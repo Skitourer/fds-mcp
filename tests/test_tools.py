@@ -199,7 +199,9 @@ def test_guide_tool_and_resources(call: Call, server: MCPServer) -> None:
     assert "CHID_hrr.csv" in str(contents[0].content)
 
 
-def test_workspace_confines_paths(tmp_path: Path) -> None:
+def test_workspace_confines_paths(
+    tmp_path: Path, symlink: Callable[[Path, Path], None]
+) -> None:
     workspace = tmp_path / "work"
     (workspace / "cases").mkdir(parents=True)
     (workspace / "cases" / "room.fds").write_text(MINIMAL_CASE)
@@ -223,7 +225,7 @@ def test_workspace_confines_paths(tmp_path: Path) -> None:
             directory=str(RESULTS_DIR),
             chid="FM_15cm_Burner_C3H8_2cm",
         )
-    (workspace / "link.fds").symlink_to(outside)
+    symlink(workspace / "link.fds", outside)
     with pytest.raises(ToolError, match="outside the allowed workspace"):
         call("fds_validate_input", path="link.fds")
     with pytest.raises(ToolError, match=r"resolved against \.\)"):
