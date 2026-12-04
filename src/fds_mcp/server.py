@@ -27,9 +27,22 @@ INSTRUCTIONS = (
 )
 
 
+def package_version() -> str:
+    """Installed version of the distribution."""
+    try:
+        return version("fds-mcp-server")
+    except PackageNotFoundError:  # pragma: no cover - source tree without install
+        return "unknown"
+
+
 def build_server(settings: Settings | None = None) -> MCPServer:
     """Create the MCP server with every tool registered."""
-    mcp = MCPServer("fds", instructions=INSTRUCTIONS, log_level="WARNING")
+    mcp = MCPServer(
+        "fds",
+        version=package_version(),
+        instructions=INSTRUCTIONS,
+        log_level="WARNING",
+    )
     register_tools(mcp, settings or Settings())
     return mcp
 
@@ -41,14 +54,6 @@ def _env_settings() -> Settings:
 
 # Module-level server for `mcp dev src/fds_mcp/server.py` (MCP Inspector).
 mcp = build_server(_env_settings())
-
-
-def package_version() -> str:
-    """Installed version of the distribution."""
-    try:
-        return version("fds-mcp-server")
-    except PackageNotFoundError:  # pragma: no cover - source tree without install
-        return "unknown"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
