@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.5.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* Python 3.10 is no longer supported.
+
+### Features
+
+* run on the official mcp 2.x SDK (MCPServer); the HTTP transport refuses foreign Host headers ([#23](https://github.com/Skitourer/fds-mcp-server/issues/23)) ([e0514f5](https://github.com/Skitourer/fds-mcp-server/commit/e0514f5d82c9d4d1bc9874130c50e53978368f15))
+
+
+### Bug Fixes
+
+* explain runs that end because FDS cannot load its libraries ([#28](https://github.com/Skitourer/fds-mcp-server/issues/28)) ([16c37fd](https://github.com/Skitourer/fds-mcp-server/commit/16c37fdf600fd5982ec98ab88ee3c6af5204ae79)), closes [#27](https://github.com/Skitourer/fds-mcp-server/issues/27)
+* report the program as fds-mcp-server in --version and messages ([#26](https://github.com/Skitourer/fds-mcp-server/issues/26)) ([a2fc933](https://github.com/Skitourer/fds-mcp-server/commit/a2fc93383e594f201cd4202cad500b03814295fe))
+
+
+### Documentation
+
+* documentation site with Zensical (English and French) and slim READMEs ([#24](https://github.com/Skitourer/fds-mcp-server/issues/24)) ([aa9031f](https://github.com/Skitourer/fds-mcp-server/commit/aa9031f1b71eac12862683ddfb0c525b75826b14))
+* name the project fds-mcp-server in the READMEs and the site ([#25](https://github.com/Skitourer/fds-mcp-server/issues/25)) ([f2da659](https://github.com/Skitourer/fds-mcp-server/commit/f2da659fd431d767575dfe0fae347f39f82938c8))
+
+
+### Build System
+
+* require Python 3.11 or later ([#19](https://github.com/Skitourer/fds-mcp-server/issues/19)) ([818981f](https://github.com/Skitourer/fds-mcp-server/commit/818981fbd595e9b8ea1217bc47fd3e4493f350d3))
+
 ## [0.4.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.3.0...v0.4.0) (2026-12-04)
 
 
