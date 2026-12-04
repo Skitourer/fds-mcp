@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ..parser import FDSParseError
 from ..summary import summarize_file
@@ -12,7 +12,7 @@ from .common import READ_ONLY, tool
 from .paths import PathPolicy
 
 
-def register_input_tools(mcp: FastMCP, paths: PathPolicy) -> None:
+def register_input_tools(mcp: MCPServer, paths: PathPolicy) -> None:
     """Register fds_validate_input and fds_summarize_input."""
 
     @tool(mcp, title="Validate an FDS input file", annotations=READ_ONLY)

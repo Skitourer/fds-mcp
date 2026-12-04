@@ -1,4 +1,4 @@
-"""fds_run_simulation, fds_get_status and fds_stop_simulation through FastMCP."""
+"""fds_run_simulation, fds_get_status and fds_stop_simulation through the MCP server."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult
 
 from fds_mcp.config import Settings
 from fds_mcp.server import build_server
@@ -17,17 +18,17 @@ from fds_mcp.server import build_server
 from .test_runner import CASE, FAKE_FDS, WAIT_S
 
 
-def _server(workspace: Path) -> FastMCP:
+def _server(workspace: Path) -> MCPServer:
     return build_server(Settings(workspace=workspace, fds_command=FAKE_FDS))
 
 
-def _call(server: FastMCP, tool: str, **arguments: object) -> dict[str, Any]:
+def _call(server: MCPServer, tool: str, **arguments: object) -> dict[str, Any]:
     result = asyncio.run(server.call_tool(tool, arguments))
-    assert isinstance(result, tuple)
-    return result[1]  # type: ignore[return-value]
+    assert isinstance(result, CallToolResult)
+    return result.structured_content  # type: ignore[return-value]
 
 
-def _wait(server: FastMCP, job_id: str) -> dict[str, Any]:
+def _wait(server: MCPServer, job_id: str) -> dict[str, Any]:
     deadline = time.monotonic() + WAIT_S
     while (status := _call(server, "fds_get_status", job_id=job_id))[
         "state"

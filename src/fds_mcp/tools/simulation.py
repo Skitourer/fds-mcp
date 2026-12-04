@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from ..parser import FDSParseError
@@ -31,7 +31,7 @@ NEXT_STEP = {
 }
 
 
-def register_simulation_tools(mcp: FastMCP, paths: PathPolicy) -> None:
+def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
     """Register fds_run_simulation, fds_get_status and fds_stop_simulation."""
     settings = paths.settings
     manager = JobManager(
@@ -45,7 +45,7 @@ def register_simulation_tools(mcp: FastMCP, paths: PathPolicy) -> None:
         mcp,
         title="Run an FDS simulation",
         annotations=ToolAnnotations(
-            readOnlyHint=False, destructiveHint=False, openWorldHint=False
+            read_only_hint=False, destructive_hint=False, open_world_hint=False
         ),
     )
     def fds_run_simulation(
@@ -103,7 +103,7 @@ def register_simulation_tools(mcp: FastMCP, paths: PathPolicy) -> None:
     @tool(
         mcp,
         title="Status of an FDS simulation",
-        annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
     )
     def fds_get_status(job_id: str) -> dict[str, object]:
         """Report the progress of a simulation.
@@ -129,7 +129,7 @@ def register_simulation_tools(mcp: FastMCP, paths: PathPolicy) -> None:
         mcp,
         title="Stop an FDS simulation",
         annotations=ToolAnnotations(
-            readOnlyHint=False, destructiveHint=True, openWorldHint=False
+            read_only_hint=False, destructive_hint=True, open_world_hint=False
         ),
     )
     def fds_stop_simulation(job_id: str) -> dict[str, object]:

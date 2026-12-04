@@ -253,7 +253,7 @@ approved. An approval covers the proposed action only.
 
 ### Overview
 
-MCP server (Python, FastMCP from the official `mcp` SDK 1.x) for Fire Dynamics Simulator
+MCP server (Python, `MCPServer` from the official `mcp` SDK 2.x, ADR 0008) for Fire Dynamics Simulator
 (FDS, NIST), usable from **any MCP client** (Claude, Copilot/VS Code, Cursor, ChatGPT,
 Gemini CLI, local models). It validates and summarises `.fds` input files, reads
 `_hrr.csv` / `_devc.csv` results and slice files, serves an FDS modelling guide, and runs
@@ -312,8 +312,8 @@ tests/data/      FDS Verification/Validation inputs, real CSV outputs, synthetic
 ```
 
 Business logic stays out of `tools/`; tools only check paths and turn exceptions into
-`ToolError`. Tests call tools in process through `FastMCP.call_tool`; the HTTP app is
-tested through `httpx.ASGITransport`.
+`ToolError`. Tests call tools in process through `MCPServer.call_tool`; the HTTP app is
+tested through `httpx2.ASGITransport`.
 
 ### Glossary
 

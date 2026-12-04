@@ -1,6 +1,6 @@
 # ADR 0001 – FastMCP sur le SDK `mcp` 1.x
 
-- Statut : accepté (2026-12)
+- Statut : remplacée par l'[ADR 0008](0008-mcp-2x-mcpserver.fr.md) (2026-12)
 - Contexte : le serveur doit utiliser le SDK Python officiel `mcp` avec FastMCP, comme
   `bewygs/cfast-mcp`. Dans `mcp` 2.x, FastMCP a été renommé `MCPServer`
   (`mcp.server.mcpserver`) avec une autre API ; la branche 1.x (1.30) reste maintenue.

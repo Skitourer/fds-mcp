@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..guide import GUIDE_TOPICS, GuideTopic, read_guide
 from .common import READ_ONLY, tool
 
 
-def register_guide(mcp: FastMCP) -> None:
+def register_guide(mcp: MCPServer) -> None:
     """Register fds_get_guide and the matching resources."""
 
     @tool(mcp, title="FDS modelling guide", annotations=READ_ONLY)
@@ -34,7 +34,7 @@ def register_guide(mcp: FastMCP) -> None:
         _register_resource(mcp, topic)
 
 
-def _register_resource(mcp: FastMCP, topic: str) -> None:
+def _register_resource(mcp: MCPServer, topic: str) -> None:
     @mcp.resource(
         f"fds://guide/{topic}",
         name=f"fds-guide-{topic}",

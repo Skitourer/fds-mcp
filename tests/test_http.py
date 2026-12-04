@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 
 from fds_mcp.config import Settings
@@ -33,15 +33,15 @@ HEADERS = {
 
 def _post(
     workspace: Path, headers: dict[str, str], payload: dict[str, object]
-) -> httpx.Response:
+) -> httpx2.Response:
     server = build_server(Settings(workspace=workspace))
     app = build_http_app(server, TOKEN)
 
-    async def scenario() -> httpx.Response:
+    async def scenario() -> httpx2.Response:
         # The session manager runs inside the application lifespan.
         async with server.session_manager.run():
-            transport = httpx.ASGITransport(app=app)
-            async with httpx.AsyncClient(
+            transport = httpx2.ASGITransport(app=app)
+            async with httpx2.AsyncClient(
                 transport=transport, base_url="http://127.0.0.1:8000"
             ) as client:
                 return await client.post(
@@ -93,3 +93,10 @@ def test_websockets_are_closed() -> None:
     middleware = BearerTokenMiddleware(app, TOKEN)  # type: ignore[arg-type]
     asyncio.run(middleware({"type": "websocket", "headers": []}, receive, send))  # type: ignore[arg-type]
     assert sent == [{"type": "websocket.close", "code": 1008}]
+
+
+def test_foreign_host_header_is_refused(tmp_path: Path) -> None:
+    # DNS-rebinding protection of the SDK, enabled because the app is built for a
+    # loopback host.
+    headers = {"Authorization": f"Bearer {TOKEN}", "Host": "evil.example"}
+    assert _post(tmp_path, headers, INITIALIZE).status_code == 421

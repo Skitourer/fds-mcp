@@ -1,4 +1,4 @@
-"""FastMCP server for Fire Dynamics Simulator: stdio (default) or streamable HTTP."""
+"""MCP server for Fire Dynamics Simulator: stdio (default) or streamable HTTP."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from .config import Settings, execution_settings
 from .http import TOKEN_ENV, check_token, run_http
@@ -27,14 +27,9 @@ INSTRUCTIONS = (
 )
 
 
-def build_server(
-    settings: Settings | None = None, host: str = "127.0.0.1", port: int = 8000
-) -> FastMCP:
-    """Create the FastMCP server with every tool registered."""
-    # DNS-rebinding protection is enabled by FastMCP when host is a loopback address.
-    mcp = FastMCP(
-        "fds", instructions=INSTRUCTIONS, host=host, port=port, log_level="WARNING"
-    )
+def build_server(settings: Settings | None = None) -> MCPServer:
+    """Create the MCP server with every tool registered."""
+    mcp = MCPServer("fds", instructions=INSTRUCTIONS, log_level="WARNING")
     register_tools(mcp, settings or Settings())
     return mcp
 
@@ -106,7 +101,7 @@ def main(argv: list[str] | None = None) -> None:
         token = check_token(os.environ.get(TOKEN_ENV)) if args.http else ""
     except ValueError as error:
         sys.exit(f"fds-mcp: {error}")
-    server = build_server(settings, host=args.host, port=args.port)
+    server = build_server(settings)
     if not args.http:
         server.run("stdio")
         return
@@ -120,7 +115,9 @@ def main(argv: list[str] | None = None) -> None:
             "fds-mcp: warning: listening beyond this machine; use HTTPS (reverse proxy) on a network.",
             file=sys.stderr,
         )
-    run_http(server, token)  # pragma: no cover - blocking server loop
+    run_http(
+        server, token, args.host, args.port
+    )  # pragma: no cover - blocking server loop
 
 
 if __name__ == "__main__":

@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.types import CallToolResult
 
 from fds_mcp.config import Settings
 from fds_mcp.outfile import parse_out_file
@@ -155,14 +156,14 @@ def test_slices_written_by_fds_are_read(fds_executable: str, tmp_path: Path) -> 
     assert report["max"]["value"] > 100
 
 
-def _tool(server: FastMCP, name: str, **arguments: object) -> dict[str, Any]:
+def _tool(server: MCPServer, name: str, **arguments: object) -> dict[str, Any]:
     result = asyncio.run(server.call_tool(name, arguments))
-    assert isinstance(result, tuple)
-    return result[1]  # type: ignore[return-value]
+    assert isinstance(result, CallToolResult)
+    return result.structured_content  # type: ignore[return-value]
 
 
 def _status_until(
-    server: FastMCP, job_id: str, done: Callable[[dict[str, Any]], bool]
+    server: MCPServer, job_id: str, done: Callable[[dict[str, Any]], bool]
 ) -> dict[str, Any]:
     deadline = time.monotonic() + RUN_TIMEOUT_S
     while not done(status := _tool(server, "fds_get_status", job_id=job_id)):

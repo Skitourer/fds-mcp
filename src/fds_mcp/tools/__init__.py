@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..config import Settings
 from .guide import register_guide
@@ -13,7 +13,7 @@ from .simulation import register_simulation_tools
 from .slices import register_slice_tools
 
 
-def register_tools(mcp: FastMCP, settings: Settings) -> None:
+def register_tools(mcp: MCPServer, settings: Settings) -> None:
     """Register every tool (and the guide resources) on the server."""
     paths = PathPolicy(settings)
     register_input_tools(mcp, paths)
