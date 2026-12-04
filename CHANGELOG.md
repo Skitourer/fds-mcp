@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.8.0...v0.9.0) (2026-12-04)
+
+
+### Features
+
+* estimated remaining time in fds_get_status ([#44](https://github.com/Skitourer/fds-mcp-server/issues/44)) ([0e10f17](https://github.com/Skitourer/fds-mcp-server/commit/0e10f173a2fa9d51182fbc7e5465fc42b4814627)), closes [#43](https://github.com/Skitourer/fds-mcp-server/issues/43)
+
+
+### Bug Fixes
+
+* launch again as soon as the last run reports its end ([#46](https://github.com/Skitourer/fds-mcp-server/issues/46)) ([4c384df](https://github.com/Skitourer/fds-mcp-server/commit/4c384df30d97f7bb344a21d2c46e93f8fb7b0bd4))
+
 ## [0.8.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.7.0...v0.8.0) (2026-12-04)
 
 
