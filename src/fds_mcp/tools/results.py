@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ..results import (
     DEFAULT_MAX_POINTS,
@@ -19,7 +19,7 @@ from .paths import PathPolicy, check_chid
 ResultFile = Literal["all", "hrr", "devc"]
 
 
-def register_result_tools(mcp: FastMCP, paths: PathPolicy) -> None:
+def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
     """Register fds_read_results."""
 
     @tool(mcp, title="Read FDS results (hrr and devc CSV)", annotations=READ_ONLY)

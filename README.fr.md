@@ -166,8 +166,8 @@ Modèle de sécurité :
   exécuter du texte par un shell à FDS (`&DUMP RESULTS_DIR`) ou lire des fichiers hors
   du dossier de travail (`&CATF`)
   ([ADR 0007](docs/adr/0007-running-fds-from-the-server.fr.md)) ;
-- écoute sur `127.0.0.1` par défaut, avec la protection contre le DNS rebinding de
-  FastMCP ; pour l'exposer sur un réseau, le placer derrière un reverse proxy HTTPS.
+- écoute sur `127.0.0.1` par défaut, avec la protection contre le DNS rebinding du
+  SDK MCP ; pour l'exposer sur un réseau, le placer derrière un reverse proxy HTTPS.
 
 ## Tester avec MCP Inspector
 

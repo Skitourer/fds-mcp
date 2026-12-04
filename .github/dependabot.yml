@@ -7,11 +7,6 @@ updates:
     groups:
       python:
         patterns: ["*"]
-    ignore:
-      # mcp 2.x renames FastMCP: the move is a planned migration (ADR 0001), not
-      # a routine update.
-      - dependency-name: mcp
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

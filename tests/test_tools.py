@@ -1,4 +1,4 @@
-"""Tools called in process through FastMCP, as any MCP client would."""
+"""Tools called in process through the MCP server, as any MCP client would."""
 
 from __future__ import annotations
 
@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult
 
 from fds_mcp.config import Settings
 from fds_mcp.server import build_server
@@ -31,11 +32,11 @@ EXPECTED_TOOLS = {
 }
 
 
-def _tools(server: FastMCP) -> dict[str, Any]:
+def _tools(server: MCPServer) -> dict[str, Any]:
     return {tool.name: tool for tool in asyncio.run(server.list_tools())}
 
 
-def test_tool_inventory_is_prefixed_and_described(server: FastMCP) -> None:
+def test_tool_inventory_is_prefixed_and_described(server: MCPServer) -> None:
     tools = _tools(server)
     assert set(tools) == EXPECTED_TOOLS
     for tool in tools.values():
@@ -46,7 +47,7 @@ def test_tool_inventory_is_prefixed_and_described(server: FastMCP) -> None:
         assert tool.annotations is not None
 
 
-def test_read_only_annotations(server: FastMCP) -> None:
+def test_read_only_annotations(server: MCPServer) -> None:
     tools = _tools(server)
     for name in (
         "fds_validate_input",
@@ -55,19 +56,19 @@ def test_read_only_annotations(server: FastMCP) -> None:
         "fds_read_slice",
         "fds_get_guide",
     ):
-        assert tools[name].annotations.readOnlyHint is True
-    assert tools["fds_stop_simulation"].annotations.destructiveHint is True
+        assert tools[name].annotations.read_only_hint is True
+    assert tools["fds_stop_simulation"].annotations.destructive_hint is True
 
 
-def test_enum_parameters_in_schemas(server: FastMCP) -> None:
+def test_enum_parameters_in_schemas(server: MCPServer) -> None:
     tools = _tools(server)
-    schema = json.dumps(tools["fds_validate_input"].inputSchema)
+    schema = json.dumps(tools["fds_validate_input"].input_schema)
     assert '"enum": ["error", "warning", "info"]' in schema
-    assert '"all", "hrr", "devc"' in json.dumps(tools["fds_read_results"].inputSchema)
-    assert '"mesh_resolution"' in json.dumps(tools["fds_get_guide"].inputSchema)
+    assert '"all", "hrr", "devc"' in json.dumps(tools["fds_read_results"].input_schema)
+    assert '"mesh_resolution"' in json.dumps(tools["fds_get_guide"].input_schema)
 
 
-def test_server_instructions_are_client_neutral(server: FastMCP) -> None:
+def test_server_instructions_are_client_neutral(server: MCPServer) -> None:
     instructions = server.instructions or ""
     assert "fds_validate_input" in instructions
     assert "claude" not in instructions.lower()
@@ -184,7 +185,7 @@ def test_read_slice(call: Call, tmp_path: Path) -> None:
         call("fds_read_slice", directory=str(tmp_path), chid="../x")
 
 
-def test_guide_tool_and_resources(call: Call, server: FastMCP) -> None:
+def test_guide_tool_and_resources(call: Call, server: MCPServer) -> None:
     guide = call("fds_get_guide", topic="mesh_resolution")
     assert "D*/dx" in guide["content"]
     assert "mesh_resolution" not in guide["other_topics"]
@@ -193,7 +194,8 @@ def test_guide_tool_and_resources(call: Call, server: FastMCP) -> None:
     assert {str(resource.uri) for resource in resources} >= {
         "fds://guide/common_errors"
     }
-    contents = list(asyncio.run(server.read_resource("fds://guide/outputs")))
+    contents = asyncio.run(server.read_resource("fds://guide/outputs"))
+    assert isinstance(contents, list)
     assert "CHID_hrr.csv" in str(contents[0].content)
 
 
@@ -207,8 +209,8 @@ def test_workspace_confines_paths(tmp_path: Path) -> None:
 
     def call(tool: str, **arguments: object) -> dict[str, Any]:
         result = asyncio.run(server.call_tool(tool, arguments))
-        assert isinstance(result, tuple)
-        return result[1]  # type: ignore[return-value]
+        assert isinstance(result, CallToolResult)
+        return result.structured_content  # type: ignore[return-value]
 
     report = call("fds_validate_input", path="cases/room.fds")
     assert report["path"] == "cases/room.fds"

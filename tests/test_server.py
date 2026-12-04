@@ -51,15 +51,15 @@ def test_main_starts_the_selected_transport(
     def fake_run(self: object, transport: str) -> None:
         started.append(transport)
 
-    def fake_run_http(server: object, token: str) -> None:
-        started.append(f"http:{token}")
+    def fake_run_http(server: object, token: str, host: str, port: int) -> None:
+        started.append(f"http:{token}@{host}:{port}")
 
-    monkeypatch.setattr(server_module.FastMCP, "run", fake_run)
+    monkeypatch.setattr(server_module.MCPServer, "run", fake_run)
     monkeypatch.setattr(server_module, "run_http", fake_run_http)
     main(["--workspace", str(tmp_path)])
     monkeypatch.setenv("FDS_MCP_TOKEN", "x" * 20)
     main(["--http", "--host", "0.0.0.0", "--workspace", str(tmp_path)])  # noqa: S104 - not bound, run_http is mocked
-    assert started == ["stdio", "http:" + "x" * 20]
+    assert started == ["stdio", "http:" + "x" * 20 + "@0.0.0.0:8000"]
 
 
 def test_version_option(capsys: pytest.CaptureFixture[str]) -> None:

@@ -10,7 +10,7 @@ import hmac
 import json
 
 import uvicorn
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 TOKEN_ENV = "FDS_MCP_TOKEN"  # noqa: S105 - variable name, not a secret
@@ -77,16 +77,19 @@ def check_token(token: str | None) -> str:
     return token
 
 
-def build_http_app(mcp: FastMCP, token: str) -> ASGIApp:
-    """The MCP streamable HTTP application behind the token check."""
-    return BearerTokenMiddleware(mcp.streamable_http_app(), check_token(token))
+def build_http_app(mcp: MCPServer, token: str, host: str = "127.0.0.1") -> ASGIApp:
+    """The MCP streamable HTTP application behind the token check.
+
+    The SDK enables DNS-rebinding protection when ``host`` is a loopback address.
+    """
+    app = mcp.streamable_http_app(host=host)
+    return BearerTokenMiddleware(app, check_token(token))
 
 
 def run_http(
-    mcp: FastMCP, token: str
+    mcp: MCPServer, token: str, host: str, port: int
 ) -> None:  # pragma: no cover - blocking server loop
-    """Serve the MCP endpoint (``/mcp``) on the host and port set on the server."""
-    app = build_http_app(mcp, token)
+    """Serve the MCP endpoint (``/mcp``) on ``host``:``port``."""
     uvicorn.run(
-        app, host=mcp.settings.host, port=mcp.settings.port, log_level="warning"
+        build_http_app(mcp, token, host), host=host, port=port, log_level="warning"
     )

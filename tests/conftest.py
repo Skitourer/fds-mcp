@@ -7,7 +7,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.types import CallToolResult
 
 from fds_mcp.server import build_server
 
@@ -40,19 +41,19 @@ def write_fds(tmp_path: Path) -> Callable[[str], Path]:
 
 
 @pytest.fixture
-def server() -> FastMCP:
+def server() -> MCPServer:
     return build_server()
 
 
 @pytest.fixture
-def call(server: FastMCP) -> Callable[..., dict[str, object]]:
+def call(server: MCPServer) -> Callable[..., dict[str, object]]:
     """Call a tool in process and return its structured result."""
 
     def _call(tool: str, **arguments: object) -> dict[str, object]:
         result = asyncio.run(server.call_tool(tool, arguments))
-        assert isinstance(result, tuple)
-        structured = result[1]
-        assert isinstance(structured, dict)
+        assert isinstance(result, CallToolResult)
+        structured = result.structured_content
+        assert structured is not None
         return structured
 
     return _call

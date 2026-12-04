@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ..results import ResultsError
 from ..slices import DEFAULT_MAX_TIMES, list_slices, read_slice
@@ -11,7 +11,7 @@ from .common import READ_ONLY, tool
 from .paths import PathPolicy, check_chid
 
 
-def register_slice_tools(mcp: FastMCP, paths: PathPolicy) -> None:
+def register_slice_tools(mcp: MCPServer, paths: PathPolicy) -> None:
     """Register fds_read_slice."""
 
     @tool(mcp, title="Read FDS slices (planes of a quantity)", annotations=READ_ONLY)

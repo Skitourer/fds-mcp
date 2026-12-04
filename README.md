@@ -161,7 +161,7 @@ Security model:
   file of the workspace; it refuses inputs that would make FDS run shell text
   (`&DUMP RESULTS_DIR`) or read files outside the workspace (`&CATF`)
   ([ADR 0007](docs/adr/0007-running-fds-from-the-server.md));
-- the server listens on `127.0.0.1` by default, with FastMCP's DNS-rebinding
+- the server listens on `127.0.0.1` by default, with the MCP SDK's DNS-rebinding
   protection; to expose it on a network, put it behind an HTTPS reverse proxy.
 
 ## Testing with MCP Inspector
