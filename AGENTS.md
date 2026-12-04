@@ -308,7 +308,8 @@ src/fds_mcp/
   slices.py      CHID.smv index and .sf slice reader (fds_read_slice)
   outfile.py     CHID.out parser (for fds_get_status)
   steps.py       speed and remaining time from CHID_steps.csv (fds_get_status)
-  runner.py      launch checks (pure) and JobManager (FDS processes, CHID.log, CHID.stop)
+  runner.py      launch checks (pure) and JobManager (FDS processes, queue, CHID.log,
+                 CHID.stop)
   inputedit.py   set/remove one parameter of an input file (restart, T_END)
   guide.py       fds_get_guide topics (data/guide/*.md)
   config.py      Settings (workspace)

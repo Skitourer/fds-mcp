@@ -17,6 +17,7 @@ from fds_mcp.runner import (
     Job,
     JobManager,
     LaunchError,
+    QueuedRun,
     RunStatus,
     build_command,
     case_chid,
@@ -192,6 +193,7 @@ def test_run_completes_and_is_followed(
     (tmp_path / "run.log").write_text("old log", encoding="utf-8")
     manager = _manager(tmp_path)
     job, notes = manager.start(case, openmp_threads=2)
+    assert isinstance(job, Job)
     assert notes == ["removed run.stop left by an earlier stop"]
     assert job.command == [*FAKE_FDS, "run.fds"]
     status = _wait(manager, case)
@@ -330,6 +332,7 @@ def test_mpi_run_goes_through_mpiexec(tmp_path: Path) -> None:
     case = _case(tmp_path, TWO_MESH_CASE)
     manager = _manager(tmp_path, mpiexec_command=FAKE_FDS)
     job, _ = manager.start(case, mpi_processes=2)
+    assert isinstance(job, Job)
     assert job.command[2:4] == ["-n", "2"]
     status = _wait(manager, case)
     assert status.out is not None and status.out.mpi_processes == 2
@@ -346,11 +349,64 @@ def test_capacity_and_duplicates(
     try:
         with pytest.raises(LaunchError, match="already running"):
             manager.start(first)
-        with pytest.raises(LaunchError, match="FDS_MCP_MAX_JOBS"):
+        queued, notes = manager.start(second)
+        assert isinstance(queued, QueuedRun)
+        assert notes[-1].startswith("queued at position 1: 1 run(s) going")
+        status = manager.status(second)[1]
+        assert status.state == "queued" and status.queue_position == 1
+        with pytest.raises(LaunchError, match="already queued"):
             manager.start(second)
     finally:
         manager.request_stop(first)
         _wait(manager, first)
+    # The queued run starts by itself once the first has ended.
+    assert _wait(manager, second, until="completed").tracked
+
+
+def test_queued_run_taken_out_of_the_queue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.05")
+    monkeypatch.setattr("fds_mcp.runner.MAX_QUEUED", 1)
+    first = _case(tmp_path, CASE.replace("T_END=1.", "T_END=600."))
+    second = _case(tmp_path, CASE.replace("'run'", "'other'"), "other.fds")
+    third = _case(tmp_path, CASE.replace("'run'", "'third'"), "third.fds")
+    manager = _manager(tmp_path)
+    manager.start(first)
+    try:
+        manager.start(second)
+        with pytest.raises(LaunchError, match=r"queue is full \(1 runs\)"):
+            manager.start(third)
+        assert manager.request_stop(second)[1] == "queued"
+        assert manager.status(second)[1].state == "not started"
+    finally:
+        manager.request_stop(first)
+        _wait(manager, first)
+    assert manager.queue == []
+    assert second not in manager.jobs
+
+
+def test_queued_run_that_cannot_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.05")
+    first = _case(tmp_path, CASE.replace("T_END=1.", "T_END=600."))
+    second = _case(tmp_path, CASE.replace("'run'", "'other'"), "other.fds")
+    manager = _manager(tmp_path)
+    manager.start(first)
+    try:
+        queued, _ = manager.start(second)
+        assert isinstance(queued, QueuedRun)
+        # The FDS program disappears while the run waits.
+        queued.command[0] = str(tmp_path / "missing_fds")
+    finally:
+        manager.request_stop(first)
+        _wait(manager, first)
+    status = _wait(manager, second, until="failed")
+    assert status.errors[0].startswith("FDS could not be started")
+    # Submitting it again clears the error.
+    manager.start(second)
+    assert _wait(manager, second, until="completed").tracked
 
 
 def _not_found(name: str) -> None:
@@ -427,6 +483,7 @@ def test_restart_needs_restart_files_and_a_later_end(tmp_path: Path) -> None:
         manager.start(case)
     case.write_text(case.read_text().replace("T_END=1.", "T_END=2."))
     job, notes = manager.start(case)
+    assert isinstance(job, Job)
     assert "restarts from run_1.restart" in " ".join(notes)
     job.process.wait(timeout=WAIT_S)
 
@@ -526,6 +583,7 @@ def test_run_can_start_again_as_soon_as_the_last_one_reports_its_end(
     # launch waits for that exit instead of refusing the file as still running.
     assert manager.status(case)[1].state == "completed"
     job, _ = manager.start(case)
+    assert isinstance(job, Job)
     assert closing.waited
     job.process.wait(timeout=WAIT_S)
 

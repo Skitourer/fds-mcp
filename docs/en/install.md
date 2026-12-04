@@ -21,7 +21,7 @@ unrelated project); the package installs both commands `fds-mcp-server` and `fds
 | `FDS_MCP_TOKEN` | Bearer token required by the HTTP transport. |
 | `FDS_EXECUTABLE` | FDS program for [running FDS](running-fds.md) (default: `fds` on the PATH). |
 | `FDS_MPIEXEC` | MPI launcher when `mpi_processes > 1` (default: `mpiexec` on the PATH). |
-| `FDS_MCP_MAX_JOBS` | FDS runs allowed at the same time (default 1). |
+| `FDS_MCP_MAX_JOBS` | FDS runs allowed at the same time (default 1); further runs are queued. |
 
 The repository's `.env.example` lists them with comments.
 

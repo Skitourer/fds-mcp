@@ -15,3 +15,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0011 – Comparaison de calculs avec `fds_compare_results`](0011-comparing-runs.md)
 - [ADR 0012 – La reprise modifie le fichier d'entrée](0012-restart-edits-the-input-file.md)
 - [ADR 0013 – HRR obtenu comparé au HRR prescrit](0013-hrr-check.md)
+- [ADR 0014 – File d'attente de calculs en mémoire](0014-run-queue.md)

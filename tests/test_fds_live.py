@@ -23,7 +23,7 @@ from mcp.types import CallToolResult
 from fds_mcp.config import Settings
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
-from fds_mcp.runner import JobManager, start_failure
+from fds_mcp.runner import Job, JobManager, start_failure
 from fds_mcp.server import build_server
 from fds_mcp.slices import list_slices, read_slice, read_slice_point
 from fds_mcp.validation import validate_file
@@ -235,6 +235,7 @@ def test_runner_reports_setup_errors_from_the_log(
     )
     manager = JobManager((fds_executable,), workspace=tmp_path)
     job, _ = manager.start(case)
+    assert isinstance(job, Job)
     job.process.wait(timeout=RUN_TIMEOUT_S)
     _, status = manager.status(case)
     assert status.state == "failed"
@@ -251,10 +252,14 @@ def test_tools_compare_a_mesh_sensitivity_pair(
         encoding="utf-8",
     )
     server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    # One run at a time (FDS_MCP_MAX_JOBS defaults to 1): the second one is queued
+    # and starts by itself.
+    assert _tool(server, "fds_run_simulation", path=coarse.name)["state"] == "started"
+    assert _tool(server, "fds_run_simulation", path=fine.name)["state"] == "queued"
     for case in (coarse, fine):
-        # One run at a time (FDS_MCP_MAX_JOBS defaults to 1).
-        _tool(server, "fds_run_simulation", path=case.name)
-        done = _status_until(server, case.name, lambda s: s["state"] != "running")
+        done = _status_until(
+            server, case.name, lambda s: s["state"] not in ("queued", "running")
+        )
         assert done["state"] == "completed", done
     report = _tool(
         server,

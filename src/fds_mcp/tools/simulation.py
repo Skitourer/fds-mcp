@@ -14,13 +14,15 @@ from mcp.types import ToolAnnotations
 
 from ..hrrcheck import check_case
 from ..parser import FDSParseError
-from ..runner import LOG_SUFFIX, Case, JobManager, LaunchError, RunStatus
+from ..runner import LOG_SUFFIX, Case, JobManager, LaunchError, QueuedRun, RunStatus
 from ..validation import validate_file
 from .common import tool
 from .paths import PathPolicy
 
 MAX_LISTED_ERRORS = 5
 NEXT_STEP = {
+    "queued": "Waiting for a running simulation to end; call fds_get_status again "
+    "later. fds_stop_simulation takes it out of the queue.",
     "running": "Call fds_get_status again later; fds_stop_simulation ends the run "
     "cleanly.",
     "completed": "Read the outputs with fds_read_results and fds_read_slice.",
@@ -58,8 +60,11 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
     ) -> dict[str, object]:
         """Start FDS on an input file in the background and return at once.
 
-        The file is validated first and refused if it has errors. FDS runs in the
-        file's folder (outputs are written there, overwriting those of an earlier
+        The file is validated first and refused if it has errors. When the server
+        already runs as many simulations as it allows, the run is queued (state
+        "queued") and starts by itself when one ends, in submission order: submit
+        a whole series (e.g. a mesh sensitivity study) at once. The queue is lost
+        if the server stops. FDS runs in the file's folder (outputs are written there, overwriting those of an earlier
         run of the same CHID) with the FDS program configured on the server. The
         run goes on if the client disconnects.
 
@@ -81,8 +86,9 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
 
         Returns:
             `job_id` (the input path, to pass to fds_get_status and
-            fds_stop_simulation), `chid`, `state` "started", `pid`, `log` (FDS
-            console output) and `notes`. Then call fds_get_status every few
+            fds_stop_simulation), `chid`, `state` "started" (with `pid`, `log`
+            for the FDS console output) or "queued" (with `queue_position`), and
+            `notes`. Then call fds_get_status every few
             minutes until `state` is no longer "running".
         """
         source = paths.input_file(path)
@@ -106,6 +112,16 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 f"FDS could not be started ({error.strerror or error}): check "
                 "FDS_EXECUTABLE and FDS_MPIEXEC on the server."
             ) from error
+        if isinstance(job, QueuedRun):
+            return {
+                "job_id": paths.display(source),
+                "chid": job.case.chid,
+                "state": "queued",
+                # None if a slot freed up meanwhile and the run has started.
+                "queue_position": manager.status(source)[1].queue_position,
+                "notes": notes,
+                "message": NEXT_STEP["queued"],
+            }
         return {
             "job_id": paths.display(source),
             "chid": job.case.chid,
@@ -136,8 +152,8 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 .fds file.
 
         Returns:
-            `state` ("running", "completed", "stopped by user", "failed" or "not
-            started"), simulated time and T_END in s, `progress` (0 to 1), time
+            `state` ("queued", "running", "completed", "stopped by user",
+            "failed" or "not started"), `queue_position` while queued, simulated time and T_END in s, `progress` (0 to 1), time
             step, step size, maximum CFL, `remaining_wall_s` (estimated wall-clock
             seconds left at the recent speed, from CHID_steps.csv; null when not
             running or unknown), `errors` and `warnings` from CHID.out and the FDS
@@ -160,14 +176,16 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         """Stop a running simulation cleanly by creating CHID.stop.
 
         FDS checks for this file at each time step, writes its outputs and a
-        restart file, then ends; this can take a few time steps.
+        restart file, then ends; this can take a few time steps. A queued run is
+        taken out of the queue and never starts.
 
         Args:
             job_id: value returned by fds_run_simulation, i.e. the path of the
                 .fds file.
 
         Returns:
-            `stop_requested` (false when the run was not running), `state` found
+            `stop_requested` (false when the run was neither running nor
+            queued), `state` found
             and `message`; then call fds_get_status to see "stopped by user".
         """
         source = paths.input_file(job_id)
@@ -175,17 +193,16 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             case, state = manager.request_stop(source)
         except (FDSParseError, LaunchError) as error:
             raise ToolError(str(error)) from error
-        requested = state == "running"
+        messages = {
+            "running": f"Created {case.chid}.stop; call fds_get_status in a moment.",
+            "queued": "Taken out of the queue: it will not start.",
+        }
         return {
             "job_id": paths.display(source),
             "chid": case.chid,
-            "stop_requested": requested,
+            "stop_requested": state in messages,
             "state": state,
-            "message": (
-                f"Created {case.chid}.stop; call fds_get_status in a moment."
-                if requested
-                else f"Nothing to stop: the run is {state}."
-            ),
+            "message": messages.get(state, f"Nothing to stop: the run is {state}."),
         }
 
 
@@ -205,6 +222,7 @@ def _status_report(
         "job_id": paths.display(source),
         "chid": case.chid,
         "state": status.state,
+        "queue_position": status.queue_position,
         "tracked": status.tracked,
         "exit_code": status.exit_code,
         "elapsed_s": round(status.elapsed_s, 1)

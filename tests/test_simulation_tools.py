@@ -30,9 +30,10 @@ def _call(server: MCPServer, tool: str, **arguments: object) -> dict[str, Any]:
 
 def _wait(server: MCPServer, job_id: str) -> dict[str, Any]:
     deadline = time.monotonic() + WAIT_S
-    while (status := _call(server, "fds_get_status", job_id=job_id))[
-        "state"
-    ] == "running":
+    while (status := _call(server, "fds_get_status", job_id=job_id))["state"] in (
+        "queued",
+        "running",
+    ):
         assert time.monotonic() < deadline, status
         time.sleep(0.05)
     return status
@@ -214,3 +215,24 @@ def test_remaining_time_while_running(
     assert 30 < status["remaining_wall_s"] < 600
     _call(server, "fds_stop_simulation", job_id="run.fds")
     assert _wait(server, "run.fds")["remaining_wall_s"] is None
+
+
+def test_series_queued_through_the_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.02")
+    (tmp_path / "coarse.fds").write_text(CASE.replace("'run'", "'coarse'"))
+    (tmp_path / "fine.fds").write_text(CASE.replace("'run'", "'fine'"))
+    (tmp_path / "extra.fds").write_text(CASE.replace("'run'", "'extra'"))
+    server = _server(tmp_path)
+    assert _call(server, "fds_run_simulation", path="coarse.fds")["state"] == "started"
+    queued = _call(server, "fds_run_simulation", path="fine.fds")
+    assert queued["state"] == "queued"
+    assert queued["queue_position"] in (1, None)
+    assert "queued at position 1" in queued["notes"][-1]
+    _call(server, "fds_run_simulation", path="extra.fds")
+    removed = _call(server, "fds_stop_simulation", job_id="extra.fds")
+    assert removed["stop_requested"] and "queue" in removed["message"]
+    assert _wait(server, "coarse.fds")["state"] == "completed"
+    assert _wait(server, "fine.fds")["state"] == "completed"
+    assert _call(server, "fds_get_status", job_id="extra.fds")["state"] == "not started"

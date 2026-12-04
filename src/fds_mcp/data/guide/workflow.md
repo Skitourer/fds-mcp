@@ -17,7 +17,8 @@ Typical sequence for an FDS input file (`.fds`):
    `threshold` to get the first time each device crosses a tenability limit. Check
    `hrr_check`: a fire that releases less than prescribed is often under-ventilated.
 5. `fds_compare_results` — the same column (HRR or a device) of 2 to 4 runs, e.g. a
-   mesh sensitivity study (same case, cells halved) or design variants.
+   mesh sensitivity study (same case, cells halved) or design variants. Submit all
+   the runs at once: those beyond the server's limit are queued and start by themselves.
 6. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,
    maximum and mean over time of one plane, e.g. temperature or visibility.
    With `point`, the value over time at one place, e.g. visibility at head height on

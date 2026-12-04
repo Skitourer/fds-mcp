@@ -11,7 +11,7 @@ The program is fixed by the server, never by the client:
 |---|---|---|
 | `FDS_EXECUTABLE` | `fds` on the PATH | FDS program. |
 | `FDS_MPIEXEC` | `mpiexec` on the PATH | MPI launcher, used when `mpi_processes > 1` (`mpiexec -n N fds case.fds`). |
-| `FDS_MCP_MAX_JOBS` | 1 | Runs allowed at the same time. |
+| `FDS_MCP_MAX_JOBS` | 1 | Runs allowed at the same time; further runs are queued. |
 
 On Windows, start the server from a shell where `fds` works (the FDS command prompt, or
 after `fdsinit`) so that FDS and Intel MPI find their libraries. Otherwise FDS exits at
@@ -26,11 +26,26 @@ The run is refused, with the reason and the fix, when:
   than processes without `MPI_PROCESS` on every `MESH`, an `MPI_PROCESS` beyond the
   last process (FDS `ERROR(112)`, `ERROR(115)`, `ERROR(114)`);
 - `mpi_processes × openmp_threads` exceeds the CPUs of the server;
-- `FDS_MCP_MAX_JOBS` runs are already going, or the same file is already running;
+- the same file is already running or queued, or the queue already holds 20 runs;
 - the file would make FDS run shell text or read files outside the workspace (see
   [security](http.md#security-model)).
 
 A `CHID.stop` left by an earlier stop is removed (FDS refuses to start with it).
+
+## Queue
+
+When `FDS_MCP_MAX_JOBS` runs are already going, a checked run is queued instead of
+refused ([ADR 0014](adr/0014-run-queue.md)): `fds_run_simulation` returns `state`
+`queued` and `queue_position`, and the server starts it by itself when a run ends, in
+submission order. A whole series (mesh sensitivity study, variants) can be submitted at
+once and compared with `fds_compare_results` once done.
+
+- `fds_get_status` reports `queued` and the position; `fds_stop_simulation` takes the
+  run out of the queue.
+- The checks run at submission; `restart` and `t_end` edit the input file at once.
+- If FDS cannot be started when the turn comes, the run is `failed` with the reason.
+- The queue lives in the server's memory: it is lost if the server stops (runs already
+  going carry on).
 
 ## During and after the run
 
