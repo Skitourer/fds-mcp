@@ -22,7 +22,7 @@ classifiers = [
     "Environment :: Console",
 ]
 # FastMCP lives in mcp 1.x; mcp 2.x renamed it MCPServer (see docs/adr/0001).
-dependencies = ["mcp[cli]>=1.27,<2"]
+dependencies = ["mcp[cli]>=1.27,<3"]
 
 [project.urls]
 Homepage = "https://github.com/Skitourer/fds-mcp-server"
