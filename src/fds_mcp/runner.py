@@ -30,6 +30,7 @@ from .summary import DEFAULT_T_END
 
 LOG_SUFFIX = ".log"
 FINAL_STATES = ("completed", "stopped by user", "failed")
+FINAL_EXIT_WAIT_S = 30
 # Relative folder made of plain names: FDS passes RESULTS_DIR to a shell `mkdir -p`
 # without quoting (Source/read.f90, READ_DUMP), so anything else could run commands.
 SAFE_RESULTS_DIR = re.compile(r"[A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-]+)*/?")
@@ -450,9 +451,7 @@ class JobManager:
         return case, status.state
 
     def _check_capacity(self, input_file: Path) -> None:
-        running = [
-            path for path, job in self.jobs.items() if job.process.poll() is None
-        ]
+        running = [path for path, job in self.jobs.items() if self._is_going(job)]
         if input_file in running:
             raise LaunchError(
                 "this input file is already running: follow it with fds_get_status "
@@ -463,6 +462,20 @@ class JobManager:
                 f"{len(running)} run(s) already going, the server allows "
                 f"{self.max_jobs} (FDS_MCP_MAX_JOBS): wait or stop one."
             )
+
+    def _is_going(self, job: Job) -> bool:
+        """Process alive and not just closing after its final CHID.out message."""
+        if job.process.poll() is not None:
+            return False
+        if self.status(job.case.input_file)[1].state not in FINAL_STATES:
+            return True
+        # FDS writes its final message, then closes its files and exits: a client
+        # that sees "completed" and launches again must not be refused.
+        try:
+            job.process.wait(timeout=FINAL_EXIT_WAIT_S)
+        except subprocess.TimeoutExpired:
+            return True
+        return False
 
     def _fds(self) -> tuple[str, ...]:
         if self.fds_command:

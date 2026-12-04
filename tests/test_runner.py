@@ -483,3 +483,74 @@ def test_outputs_of_an_earlier_run_are_ignored(tmp_path: Path) -> None:
             "\n Fire Dynamics Simulator\n Time Step: 11, Simulation Time: 1.1 s\n"
         )
     assert manager.status(case)[1].out is not None
+
+
+class _ClosingProcess:
+    """A process that has written its final message and exits when waited for."""
+
+    def __init__(self) -> None:
+        self.waited = False
+
+    def poll(self) -> int | None:
+        return 0 if self.waited else None
+
+    def wait(self, timeout: float | None = None) -> int:
+        self.waited = True
+        return 0
+
+
+def _tracked(manager: JobManager, case: Path, process: object) -> None:
+    manager.jobs[case] = Job(
+        case=manager.load_case(case)[0],
+        process=cast("subprocess.Popen[bytes]", process),
+        command=[],
+        started=time.monotonic(),
+        mpi_processes=1,
+        openmp_threads=1,
+    )
+
+
+def test_run_can_start_again_as_soon_as_the_last_one_reports_its_end(
+    tmp_path: Path,
+) -> None:
+    case = _case(tmp_path)
+    (tmp_path / "run.out").write_text(
+        " Time Step:     10, Simulation Time:      1.00 s\n"
+        "STOP: FDS completed successfully (CHID: run)\n",
+        encoding="utf-8",
+    )
+    manager = _manager(tmp_path)
+    closing = _ClosingProcess()
+    _tracked(manager, case, closing)
+    # fds_get_status already says "completed" while FDS closes its files: a new
+    # launch waits for that exit instead of refusing the file as still running.
+    assert manager.status(case)[1].state == "completed"
+    job, _ = manager.start(case)
+    assert closing.waited
+    job.process.wait(timeout=WAIT_S)
+
+
+def test_a_run_still_going_is_not_waited_for(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    manager = _manager(tmp_path)
+    _tracked(manager, case, _RunningProcess())
+    with pytest.raises(LaunchError, match="already running"):
+        manager.start(case)
+
+
+class _HangingProcess(_ClosingProcess):
+    """A process that reported its end but never exits."""
+
+    def wait(self, timeout: float | None = None) -> int:
+        raise subprocess.TimeoutExpired("fds", timeout or 0)
+
+
+def test_a_run_that_never_exits_is_still_refused(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    (tmp_path / "run.out").write_text(
+        "STOP: FDS completed successfully (CHID: run)\n", encoding="utf-8"
+    )
+    manager = _manager(tmp_path)
+    _tracked(manager, case, _HangingProcess())
+    with pytest.raises(LaunchError, match="already running"):
+        manager.start(case)
