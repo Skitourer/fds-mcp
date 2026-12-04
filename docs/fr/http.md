@@ -1,0 +1,41 @@
+# Transport HTTP et sécurité
+
+## Lancer le serveur HTTP
+
+=== "bash"
+
+    ```bash
+    export FDS_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+    uvx fds-mcp-server --http --workspace /chemin/vers/cas          # http://127.0.0.1:8000/mcp
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    $env:FDS_MCP_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+    uvx fds-mcp-server --http --workspace C:\FDS\cas
+    ```
+
+Les clients se connectent à `http://<hôte>:<port>/mcp` avec
+`Authorization: Bearer <jeton>` ([configuration des clients](install.md#configuration-des-clients)).
+
+## Modèle de sécurité
+
+- Chaque requête doit porter `Authorization: Bearer <FDS_MCP_TOKEN>` (16 caractères
+  minimum, comparaison à temps constant) ; sans jeton, le serveur refuse de démarrer.
+- Tout chemin doit se résoudre dans le dossier de travail (par défaut le dossier
+  courant) ; `..` et les liens symboliques qui en sortent sont refusés ; les réponses
+  donnent les chemins relatifs à ce dossier.
+- Aucun outil n'exécute de commande choisie par le client : `fds_run_simulation` ne
+  lance que les programmes FDS (et `mpiexec`) configurés sur le serveur, sans shell, sur
+  un fichier `.fds` du dossier de travail. Il refuse les entrées qui feraient exécuter
+  du texte par un shell à FDS (`&DUMP RESULTS_DIR`, passé sans guillemets à
+  `mkdir -p` par FDS), lire des fichiers hors du dossier de travail (`&CATF`), ou les
+  noms de fichier contenant des caractères spéciaux du shell ; FDS ne reçoit pas
+  `FDS_MCP_TOKEN`.
+- Le serveur écoute sur `127.0.0.1` par défaut, avec la protection contre le DNS
+  rebinding du SDK MCP ; pour l'exposer sur un réseau, le placer derrière un reverse
+  proxy HTTPS.
+
+Conception : [ADR 0003](adr/0003-client-neutral-tools-and-http.md),
+[ADR 0007](adr/0007-running-fds-from-the-server.md).

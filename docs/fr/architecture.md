@@ -1,0 +1,36 @@
+# Architecture
+
+Le serveur est une fine couche MCP au-dessus de modules métier purs. Les outils se
+contentent de vérifier les chemins et de transformer les exceptions en messages
+`ToolError` qui disent quoi faire ensuite.
+
+```mermaid
+flowchart LR
+    client[Client MCP] -- stdio ou HTTP + jeton --> server[server.py / http.py<br>MCPServer]
+    server --> tools[tools/<br>chemins, ToolError]
+    tools --> parser[parser.py<br>enregistrements namelist]
+    parser --> validation[validation.py<br>summary.py]
+    validation --> geometry[geometry.py<br>fires.py]
+    tools --> results[results.py<br>slices.py]
+    tools --> runner[runner.py<br>processus FDS]
+    runner --> outfile[outfile.py<br>CHID.out]
+    tools --> guide[guide.py<br>data/guide]
+```
+
+| Module | Rôle |
+|---|---|
+| `parser.py` | Enregistrements namelist → `NamelistRecord(group, params, line)` (parseur maison, [ADR 0002](adr/0002-own-namelist-parser.md)). |
+| `reference.py` | Groupes et paramètres connus, extraits de `Source/*.f90` de FDS 6.11.2. |
+| `geometry.py`, `fires.py` | Maillages avec développement des `MULT`, boîtes, surfaces en feu, estimation du HRR, D*/dx. |
+| `validation.py`, `summary.py` | Contrôles de `fds_validate_input` et `fds_summarize_input` (purs). |
+| `results.py`, `slices.py` | Lecteur des CSV FDS ; index `CHID.smv` et lecteur des slices `.sf` ([ADR 0006](adr/0006-own-slice-reader.md)). |
+| `runner.py`, `outfile.py` | Contrôles avant lancement et processus FDS ; parseur de `CHID.out` ([ADR 0007](adr/0007-running-fds-from-the-server.md)). |
+| `guide.py` | Sujets de `fds_get_guide` (`data/guide/*.md`). |
+| `tools/` | Couche MCP : enregistrement, confinement au dossier de travail (`PathPolicy`), un module par famille d'outils. |
+| `server.py`, `http.py`, `config.py` | Ligne de commande, stdio et HTTP streamable derrière le jeton, réglages. |
+
+Règles neutres vis-à-vis du client pour chaque outil
+([ADR 0003](adr/0003-client-neutral-tools-and-http.md)) : un outil plutôt qu'une
+resource ou un prompt, préfixe `fds_`, paramètres typés simples avec énumérations,
+descriptions autonomes, sortie structurée compacte avec listes bornées, chemins soumis
+à la politique du dossier de travail, aucune ligne de commande acceptée du client.

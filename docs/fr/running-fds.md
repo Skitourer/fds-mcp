@@ -1,0 +1,51 @@
+# Lancer FDS
+
+`fds_run_simulation` lance FDS sur un fichier `.fds` du dossier de travail et rend la
+main aussitôt ; `fds_get_status` suit le calcul et `fds_stop_simulation` l'arrête
+proprement.
+
+## Réglages
+
+Le programme est fixé par le serveur, jamais par le client :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `FDS_EXECUTABLE` | `fds` dans le PATH | Programme FDS. |
+| `FDS_MPIEXEC` | `mpiexec` dans le PATH | Lanceur MPI, utilisé quand `mpi_processes > 1` (`mpiexec -n N fds cas.fds`). |
+| `FDS_MCP_MAX_JOBS` | 1 | Nombre de calculs simultanés autorisés. |
+
+Sous Windows, lancer le serveur depuis un terminal où `fds` fonctionne (l'invite de
+commandes FDS, ou après `fdsinit`) pour que FDS et Intel MPI trouvent leurs
+bibliothèques.
+
+## Avant le lancement
+
+Le calcul est refusé, avec la raison et la correction, quand :
+
+- `fds_validate_input` trouve une erreur dans le fichier ;
+- le nombre de processus enfreint les règles de FDS : plus de processus MPI que de
+  maillages, plus de maillages que de processus sans `MPI_PROCESS` sur chaque `MESH`,
+  un `MPI_PROCESS` au-delà du dernier processus (`ERROR(112)`, `ERROR(115)`,
+  `ERROR(114)` de FDS) ;
+- `mpi_processes × openmp_threads` dépasse le nombre de CPU du serveur ;
+- `FDS_MCP_MAX_JOBS` calculs tournent déjà, ou ce fichier est déjà en cours ;
+- le fichier ferait exécuter du texte par un shell à FDS ou lire des fichiers hors du
+  dossier de travail (voir la [sécurité](http.md#modele-de-securite)).
+
+Un `CHID.stop` laissé par un arrêt précédent est supprimé (FDS refuse de démarrer
+avec).
+
+## Pendant et après le calcul
+
+- FDS tourne dans le dossier du fichier d'entrée, y écrit ses sorties et sa sortie
+  console dans `CHID.log`. Il continue si le client ferme le serveur.
+- `fds_get_status` combine l'état du processus, `CHID.out` et `CHID.log` : FDS 6.11
+  n'affiche les erreurs d'entrée que sur sa console et se termine avec le code 0.
+- Le `job_id` est le chemin du fichier d'entrée : après un redémarrage du serveur, ou
+  pour un calcul lancé à la main, `fds_get_status` reconstruit l'état à partir des
+  fichiers.
+- `fds_stop_simulation` crée `CHID.stop` ; FDS le vérifie à chaque pas de temps, écrit
+  ses sorties et un fichier de reprise, puis s'arrête. Un calcul qui l'ignore doit être
+  arrêté à la main.
+
+Conception : [ADR 0007](adr/0007-running-fds-from-the-server.md).

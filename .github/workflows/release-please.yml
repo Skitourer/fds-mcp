@@ -18,7 +18,7 @@ jobs:
     steps:
       # Token of a dedicated GitHub App, not GITHUB_TOKEN: what GITHUB_TOKEN creates
       # starts no workflow, so the release PR would get no CI and the release would not
-      # run publish.yml (docs/adr/0004-release-please-with-a-github-app.md).
+      # run publish.yml (docs/en/adr/0004-release-please-with-a-github-app.md).
       - uses: actions/create-github-app-token@v3
         id: app-token
         with:
