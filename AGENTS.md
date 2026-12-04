@@ -313,6 +313,8 @@ src/fds_mcp/
   inputedit.py   set/remove one parameter of an input file (restart, fds_edit_input)
   files.py       list a folder, read and write .fds files (clients without files)
   casebuilder.py room fire input file from a structured description (fds_build_case)
+  variants.py    variant of an input file: CHID, changes, mesh refinement
+                 (fds_create_variant)
   guide.py       fds_get_guide topics (data/guide/*.md)
   config.py      Settings (workspace)
   http.py        streamable HTTP app behind the bearer-token middleware

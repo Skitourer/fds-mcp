@@ -23,7 +23,7 @@ from ..inputedit import InputEditError, Value, edit_parameter, format_value
 from ..runner import SAFE_INPUT_NAME, JobManager
 from ..validation import validate_file
 from .common import READ_ONLY, tool
-from .paths import PathPolicy
+from .paths import CHID_PATTERN, PathPolicy
 
 WRITES = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, open_world_hint=False
@@ -178,6 +178,16 @@ def writable_input(paths: PathPolicy, manager: JobManager, raw: str) -> Path:
         raise ToolError(f"'{raw}' is a folder: give a file name ending in .fds.")
     _check_idle(paths, manager, target)
     return target
+
+
+def chid_of(target: Path) -> str:
+    """CHID of a new input file: its name without .fds, checked like a CHID."""
+    if not CHID_PATTERN.fullmatch(target.stem):
+        raise ToolError(
+            f"'{target.name}': the file name becomes the CHID and may only hold "
+            "letters, digits, '_' and '-' (e.g. office_fire.fds)."
+        )
+    return target.stem
 
 
 def _check_idle(paths: PathPolicy, manager: JobManager, target: Path) -> None:
