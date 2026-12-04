@@ -8,8 +8,8 @@
   fire in a rectangular room (dimensions, target cell size, burner centre, side, peak
   HRR and growth, fuel, soot and CO yields, wall openings, devices, slices, meshes) and
   writes the file. The pure module `casebuilder.py` picks cell counts with factors 2,
-  3 and 5 (FDS pressure solver), splits the room along x, snaps the burner to grid
-  lines and derives HRRPUA from the snapped area, and turns t² growth into a negative
+  3 and 5 (FDS pressure solver), splits the room along x, snaps the burner and the
+  openings to grid lines and derives HRRPUA from the snapped area, and turns t² growth into a negative
   `TAU_Q` from the NFPA 92 / SFPE coefficients; adjustments are listed in `notes`.
 - Consequences: the client fills fields, the server guarantees a consistent file;
   other geometries start from it and go on with `fds_edit_input` or

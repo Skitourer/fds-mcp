@@ -111,7 +111,8 @@ def _refine(text: str, factor: float, done: list[str], notes: list[str]) -> str:
             f"refine_mesh {factor:g}: give a factor between 0.1 and 8 (2 halves "
             "the cell size, 0.5 doubles it)."
         )
-    records = [record for record in _parse(text) if record.group == "MESH"]
+    source = _parse(text)
+    records = [record for record in source if record.group == "MESH"]
     if not records:
         raise VariantError("the file has no &MESH record to refine.")
     refined_meshes: list[str] = []
@@ -149,25 +150,21 @@ def _refine(text: str, factor: float, done: list[str], notes: list[str]) -> str:
         f"cells change in proportion to {factor:g}³ and the time step shrinks with "
         f"the cell size: expect the run to take about {factor**4:g} times as long."
     )
-    notes.extend(off_grid(_parse(text)))
+    notes.extend(off_grid(source, _parse(text)))
     return text
 
 
-def off_grid(records: list[NamelistRecord]) -> list[str]:
-    """Obstructions and vents whose XB does not fall on the grid lines of their mesh.
+def off_grid(before: list[NamelistRecord], after: list[NamelistRecord]) -> list[str]:
+    """Obstructions and vents on the grid lines before refinement but not after.
 
     FDS moves each face to the nearest grid line, so such an object changes size;
-    for a burner the area, hence the HRR, changes too.
+    for a burner the area, hence the HRR, changes too. Objects already off the
+    grid in the source are not the variant's doing and are not reported.
     """
-    meshes = build_domain(records).meshes
-    found: list[str] = []
-    for record in records:
-        values = record.numbers("XB", 6) if record.group in ("OBST", "VENT") else None
-        if values is None or "MULT_ID" in record.params:
-            continue
-        box = normalise_box(values)
-        if any(_misses_grid(box, mesh.xb, mesh.ijk) for mesh in meshes):
-            found.append(f"&{record.group} line {record.line}")
+    already = set(_off_grid_objects(before))
+    found = [
+        label for key, label in _off_grid_objects(after).items() if key not in already
+    ]
     if not found:
         return []
     listed = ", ".join(found[:MAX_LISTED_OFF_GRID])
@@ -177,6 +174,20 @@ def off_grid(records: list[NamelistRecord]) -> list[str]:
         "moves their faces to the nearest grid line, so their size (and a burner's "
         "HRR) changes: adjust their XB or choose another factor."
     ]
+
+
+def _off_grid_objects(records: list[NamelistRecord]) -> dict[tuple[str, Box], str]:
+    """OBST and VENT off the grid, keyed by group and box (lines may move)."""
+    meshes = build_domain(records).meshes
+    found: dict[tuple[str, Box], str] = {}
+    for record in records:
+        values = record.numbers("XB", 6) if record.group in ("OBST", "VENT") else None
+        if values is None or "MULT_ID" in record.params:
+            continue
+        box = normalise_box(values)
+        if any(_misses_grid(box, mesh.xb, mesh.ijk) for mesh in meshes):
+            found[(record.group, box)] = f"&{record.group} line {record.line}"
+    return found
 
 
 def _misses_grid(box: Box, mesh: Box, cells: tuple[int, int, int]) -> bool:

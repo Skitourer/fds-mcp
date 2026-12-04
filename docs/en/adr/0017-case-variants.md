@@ -12,7 +12,7 @@
   outside 0.1 to 8, and cell counts that would not stay whole; it reports the cells
   before and after, cell counts with factors other than 2, 3 and 5, and the expected
   cost (cells × factor³, time step ÷ factor, so about factor⁴ times as long), and
-  lists the obstructions and vents that fall off the new grid (FDS would move their
+  lists the obstructions and vents that were on the grid and fall off the new one (FDS would move their
   faces, changing their size and a burner's HRR).
 - Consequences: one call per variant, comments and layout kept; the variants then go
   through the run queue (ADR 0014) and `fds_compare_results`. Obstructions, vents and

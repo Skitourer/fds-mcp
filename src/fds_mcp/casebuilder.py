@@ -166,6 +166,7 @@ def build_room_case(case: RoomCase) -> BuiltCase:
     sizes = (length / cells[0], width / cells[1], height / cells[2])
     notes: list[str] = []
     burner = _burner(case, sizes, notes)
+    openings = [_snapped_opening(item, sizes, notes) for item in case.openings]
     area = (burner[1] - burner[0]) * (burner[3] - burner[2])
     hrrpua = case.fire.hrr_kw / area
     coefficient = GROWTH_COEFFICIENTS[case.fire.growth]
@@ -179,7 +180,7 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         *_reaction(case),
         _burner_surface(hrrpua, growth_time),
         f"&VENT XB={_box(*burner, 0.0, 0.0)}, SURF_ID='BURNER' /",
-        *(_opening(opening, case.room) for opening in case.openings),
+        *(_opening(opening, case.room) for opening in openings),
         "",
         *(_device(device) for device in case.devices),
         *(_slice(item) for item in case.slices),
@@ -280,6 +281,37 @@ def _burner(
             f"HRRPUA set so the HRR stays {_number(fire.hrr_kw)} kW."
         )
     return edges[0], edges[1], edges[2], edges[3]
+
+
+def _snapped_opening(
+    opening: Opening, sizes: tuple[float, float, float], notes: list[str]
+) -> Opening:
+    """Opening edges on grid lines: FDS would move them there without saying so."""
+    along = sizes[1] if opening.wall in ("x_min", "x_max") else sizes[0]
+    start, end = _snap_span(opening.start, opening.end, along)
+    bottom, top = _snap_span(opening.bottom, opening.top, sizes[2])
+    snapped = Opening(opening.wall, start, end, bottom, top)
+    if any(
+        abs(new - old) > 1e-6
+        for new, old in zip(
+            (start, end, bottom, top),
+            (opening.start, opening.end, opening.bottom, opening.top),
+            strict=True,
+        )
+    ):
+        notes.append(
+            f"opening in {opening.wall} snapped to the grid: {_number(start)} to "
+            f"{_number(end)} m along the wall, {_number(bottom)} to {_number(top)} m "
+            "high (FDS moves faces to the nearest grid line)."
+        )
+    return snapped
+
+
+def _snap_span(low: float, high: float, size: float) -> tuple[float, float]:
+    """Both ends on the nearest grid lines, at least one cell apart."""
+    first = math.floor(low / size + 0.5)
+    last = max(first + 1, math.floor(high / size + 0.5))
+    return first * size, last * size
 
 
 def _reaction(case: RoomCase) -> list[str]:

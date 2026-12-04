@@ -105,7 +105,18 @@ def test_meshes_split_along_x_and_burner_snapped() -> None:
     )
     assert "TAU_Q" not in _records(built.text, "SURF")[0]
     assert _records(built.text, "SPEC") == []
-    assert _records(built.text, "VENT")[1]["XB"] == [0.5, 1.5, 0, 0, 0, 2]
+    # 16 cells over 2.5 m: the top of the door moves from 2 m to 13 cells.
+    assert _records(built.text, "VENT")[1]["XB"] == [0.5, 1.5, 0, 0, 0, 2.0312]
+    assert built.notes[1] == (
+        "opening in y_min snapped to the grid: 0.5 to 1.5 m along the wall, 0 to "
+        "2.0312 m high (FDS moves faces to the nearest grid line)."
+    )
+
+
+def test_narrow_opening_keeps_one_cell() -> None:
+    built = build_room_case(replace(ROOM, openings=[Opening("y_max", 1.0, 1.02, 0, 2)]))
+    assert _records(built.text, "VENT")[1]["XB"] == [1, 1.1, 3, 3, 0, 2]
+    assert "1 to 1.1 m along the wall" in built.notes[0]
 
 
 @pytest.mark.parametrize(

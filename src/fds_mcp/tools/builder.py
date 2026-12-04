@@ -55,8 +55,8 @@ def register_builder_tools(
         openings in the walls lead to the outside (open boundary). The server
         chooses cell counts with factors 2, 3 and 5 close to `cell_size`, splits
         the room along x into `meshes` meshes (one MPI process each), snaps the
-        burner to the grid and sets HRRPUA so the HRR is exactly `hrr_kw`, and
-        gives t² growth its standard coefficient. Then check the file with
+        burner and openings to the grid and sets HRRPUA so the HRR is exactly
+        `hrr_kw`, and gives t² growth its standard coefficient. Then check the file with
         fds_summarize_input (D*/dx), change details with fds_edit_input, and run
         it with fds_run_simulation.
 
@@ -80,12 +80,14 @@ def register_builder_tools(
             t_end: simulated duration in s.
             openings: wall openings: `wall` ("x_min", "x_max", "y_min", "y_max"),
                 `start` and `end` along the wall in m (y for x walls, x for y
-                walls), `bottom` and `top` heights in m. Without any, the room is
-                closed.
+                walls), `bottom` and `top` heights in m; edges are moved to the
+                nearest grid line. Without any, the room is closed.
             devices: point measurements: `id`, `quantity` ("TEMPERATURE",
                 "VISIBILITY", "EXTINCTION COEFFICIENT", "VELOCITY"), `x`, `y`, `z`
                 in m.
-            slices: planes: `quantity`, `axis` ("x", "y" or "z"), `position` in m.
+            slices: planes: `quantity`, `axis` and `position` in m: axis "z" is
+                a horizontal plane at height `position` (e.g. 1.8 for head
+                height), "x" or "y" a vertical plane across the room.
             meshes: meshes along x (1 to 64), for MPI runs.
             ambient_temperature: in °C.
             overwrite: true to replace an existing file (kept as NAME.fds.bak).

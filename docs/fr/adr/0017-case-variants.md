@@ -14,7 +14,7 @@
   resteraient pas entiers ; il indique les mailles avant et après, les nombres de
   mailles ayant d'autres facteurs que 2, 3 et 5, et le coût attendu (mailles × facteur³,
   pas de temps ÷ facteur, soit environ facteur⁴ fois plus long), et liste les
-  obstructions et évents qui ne tombent plus sur la nouvelle grille (FDS déplacerait
+  obstructions et évents qui étaient sur la grille et n'y tombent plus (FDS déplacerait
   leurs faces, ce qui change leur taille et le HRR d'un brûleur).
 - Conséquences : un appel par variante, commentaires et mise en page conservés ; les
   variantes passent ensuite par la file d'attente (ADR 0014) et `fds_compare_results`.
