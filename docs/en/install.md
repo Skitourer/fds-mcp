@@ -58,7 +58,7 @@ The repository's `.env.example` lists them with comments.
     ```json
     {
       "inputs": [
-        { "type": "promptString", "id": "fds-token", "description": "fds-mcp token", "password": true }
+        { "type": "promptString", "id": "fds-token", "description": "fds-mcp-server token", "password": true }
       ],
       "servers": {
         "fds": {

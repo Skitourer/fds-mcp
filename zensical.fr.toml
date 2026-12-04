@@ -1,6 +1,6 @@
 # French mirror of docs/en, built to site/fr/. Build both languages with `uv run poe docs`.
 [project]
-site_name = "fds-mcp"
+site_name = "fds-mcp-server"
 site_description = "Serveur MCP pour Fire Dynamics Simulator (FDS)"
 site_url = "https://skitourer.github.io/fds-mcp-server/fr/"
 repo_url = "https://github.com/Skitourer/fds-mcp-server"
