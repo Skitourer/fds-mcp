@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.7.0...v0.8.0) (2026-12-04)
+
+
+### Features
+
+* restart a stopped run from fds_run_simulation (restart, t_end) ([5d60d71](https://github.com/Skitourer/fds-mcp-server/commit/5d60d71735432749f7635284e0a71d1d22a92cbf))
+
+
+### Bug Fixes
+
+* ignore the CHID.out of an earlier run until FDS writes the new one ([5d60d71](https://github.com/Skitourer/fds-mcp-server/commit/5d60d71735432749f7635284e0a71d1d22a92cbf))
+* report a restarted run from the last run of CHID.out ([#39](https://github.com/Skitourer/fds-mcp-server/issues/39)) ([7d5b0ac](https://github.com/Skitourer/fds-mcp-server/commit/7d5b0ac8704a33e32a3b771d04327e5864fba8e1))
+
 ## [0.7.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 
