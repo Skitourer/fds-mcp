@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -12,6 +14,7 @@ from fds_mcp.geometry import build_domain
 from fds_mcp.outfile import OutStatus
 from fds_mcp.parser import parse_text
 from fds_mcp.runner import (
+    Job,
     JobManager,
     LaunchError,
     RunStatus,
@@ -243,6 +246,40 @@ def test_crash_is_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         time.sleep(0.05)
     status = manager.status(case)[1]
     assert status.state == "failed" and status.exit_code == 3
+
+
+class _FinishingProcess:
+    """A process that writes its final CHID.out and exits when it is first polled."""
+
+    def __init__(self, out_file: Path) -> None:
+        self.out_file = out_file
+
+    def poll(self) -> int:
+        if not self.out_file.read_text(encoding="utf-8").endswith("successfully\n"):
+            with self.out_file.open("a", encoding="utf-8") as out:
+                out.write("\nSTOP: FDS completed successfully (CHID: run)\n")
+        return 0
+
+
+def test_run_ending_during_a_status_check_is_not_failed(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    out_file = tmp_path / "run.out"
+    out_file.write_text(
+        " Time Step:     1, Simulation Time:     0.10 s, Step Size: 0.100E+00 s\n",
+        encoding="utf-8",
+    )
+    manager = _manager(tmp_path)
+    manager.jobs[case] = Job(
+        case=manager.load_case(case)[0],
+        process=cast("subprocess.Popen[bytes]", _FinishingProcess(out_file)),
+        command=[],
+        started=time.monotonic(),
+        mpi_processes=1,
+        openmp_threads=1,
+    )
+    # FDS can write its final message and exit between the reading of CHID.out and
+    # the poll of the process: the status must not call that run failed.
+    assert manager.status(case)[1].state == "completed"
 
 
 LINUX_LOADER_LOG = (
