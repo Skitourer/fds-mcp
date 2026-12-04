@@ -29,6 +29,7 @@ nav = [
       { "ADR 0009" = "adr/0009-zensical-one-build-per-language.md" },
       { "ADR 0010" = "adr/0010-threshold-crossings-in-read-results.md" },
       { "ADR 0011" = "adr/0011-comparing-runs.md" },
+      { "ADR 0012" = "adr/0012-restart-edits-the-input-file.md" },
   ] },
 ]
 

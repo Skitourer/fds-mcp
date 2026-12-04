@@ -49,7 +49,11 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         ),
     )
     def fds_run_simulation(
-        path: str, mpi_processes: int = 1, openmp_threads: int = 1
+        path: str,
+        mpi_processes: int = 1,
+        openmp_threads: int = 1,
+        restart: bool | None = None,
+        t_end: float | None = None,
     ) -> dict[str, object]:
         """Start FDS on an input file in the background and return at once.
 
@@ -58,11 +62,21 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         run of the same CHID) with the FDS program configured on the server. The
         run goes on if the client disconnects.
 
+        To resume a run stopped with fds_stop_simulation (or prolong a finished
+        one that wrote restart files), pass `restart=true`, with a larger `t_end`
+        if needed: FDS continues from CHID_n.restart and appends to the outputs.
+        These two options edit the input file (`&MISC RESTART`, `&TIME T_END`);
+        `notes` says what changed.
+
         Args:
             path: .fds file, absolute or relative to the server workspace.
             mpi_processes: MPI processes (1 = no MPI); at most one per mesh, and
                 MPI_PROCESS must be set on every MESH if there are more meshes.
             openmp_threads: OpenMP threads per MPI process.
+            restart: true writes RESTART=.TRUE. in &MISC (continue from the
+                restart files); false removes it (start again from 0); omit to
+                run the file as written.
+            t_end: new end time in s, written to &TIME T_END.
 
         Returns:
             `job_id` (the input path, to pass to fds_get_status and
@@ -71,6 +85,10 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             minutes until `state` is no longer "running".
         """
         source = paths.input_file(path)
+        try:
+            edits = manager.prepare(source, restart, t_end)
+        except LaunchError as error:
+            raise ToolError(str(error)) from error
         report = validate_file(source, "error")
         if not report["valid"]:
             raise ToolError(
@@ -78,7 +96,8 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 "them), then call fds_run_simulation again."
             )
         try:
-            job, notes = manager.start(source, mpi_processes, openmp_threads)
+            job, launch_notes = manager.start(source, mpi_processes, openmp_threads)
+            notes = edits + launch_notes
         except LaunchError as error:
             raise ToolError(str(error)) from error
         except OSError as error:

@@ -259,3 +259,29 @@ def test_tools_compare_a_mesh_sensitivity_pair(
     assert reference["max"] > 0 and other["max"] > 0
     assert other["difference"]["max_abs"] >= 0
     assert reference["first_crossing_s"] is not None
+
+
+def test_tools_restart_a_stopped_simulation(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    case = _case(tmp_path, "tool_restart", t_end=600)
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    _tool(server, "fds_run_simulation", path=case.name)
+    _status_until(server, case.name, lambda s: s["time_step"] is not None)
+    _tool(server, "fds_stop_simulation", job_id=case.name)
+    stopped = _status_until(server, case.name, lambda s: s["state"] != "running")
+    assert stopped["state"] == "stopped by user"
+    assert (tmp_path / "tool_restart_1.restart").is_file()
+    end = round(stopped["simulated_time_s"] + 2.0, 1)
+    started = _tool(
+        server, "fds_run_simulation", path=case.name, restart=True, t_end=end
+    )
+    assert "restarts from tool_restart_1.restart" in started["notes"]
+    finished = _status_until(server, case.name, lambda s: s["state"] != "running")
+    assert finished["state"] == "completed", finished
+    assert finished["simulated_time_s"] == pytest.approx(end)
+    assert finished["progress"] == 1.0
+    hrr: Any = read_results(tmp_path, "tool_restart", column="HRR")["series"]
+    # FDS appends the restarted run to the CSV files: times run up to the new end.
+    assert hrr["statistics"]["final"] is not None
+    assert hrr["points"][-1][0] == pytest.approx(end)

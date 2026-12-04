@@ -43,4 +43,19 @@ A `CHID.stop` left by an earlier stop is removed (FDS refuses to start with it).
 - `fds_stop_simulation` creates `CHID.stop`; FDS checks it at each time step, writes its
   outputs and a restart file, then ends. A run that ignores it must be stopped by hand.
 
-Design: [ADR 0007](adr/0007-running-fds-from-the-server.md).
+## Restarting a run
+
+FDS resumes a run from its `CHID_n.restart` files (one per mesh, written when the run is
+stopped or every `DT_RESTART` s) when the input file has `&MISC RESTART=.TRUE.`.
+
+- `fds_run_simulation(path, restart=true, t_end=…)` writes `RESTART=.TRUE.` in `&MISC`
+  (the record is added before `&TAIL` if absent) and `T_END` in `&TIME`; nothing else
+  in the file changes, and `notes` lists the changes. `restart=false` removes
+  `RESTART` to start again from 0; without `restart` the file runs as written.
+- The launch is refused if a restart file is missing (`RESTART_CHID` is honoured) or
+  if `T_END` is not beyond the time already simulated.
+- FDS appends the restarted run to `CHID.out` and to the CSV files; `fds_get_status`
+  reads the last run and takes the end time from the input file.
+
+Design: [ADR 0007](adr/0007-running-fds-from-the-server.md),
+[ADR 0012](adr/0012-restart-edits-the-input-file.md).

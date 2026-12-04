@@ -152,3 +152,40 @@ def test_unreadable_input_in_status(tmp_path: Path) -> None:
     for tool in ("fds_get_status", "fds_stop_simulation"):
         with pytest.raises(ToolError, match="simple CHID"):
             _call(server, tool, job_id="run.fds")
+
+
+def test_restart_through_the_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.02")
+    case = tmp_path / "run.fds"
+    case.write_text(CASE.replace("T_END=1.", "T_END=600."))
+    server = _server(tmp_path)
+    with pytest.raises(ToolError, match=r"run_1\.restart missing"):
+        _call(server, "fds_run_simulation", path="run.fds", restart=True)
+    _call(server, "fds_run_simulation", path="run.fds", restart=False)
+    deadline = time.monotonic() + WAIT_S
+    while _call(server, "fds_get_status", job_id="run.fds")["time_step"] is None:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    _call(server, "fds_stop_simulation", job_id="run.fds")
+    stopped = _wait(server, "run.fds")
+    assert stopped["state"] == "stopped by user"
+    end = stopped["simulated_time_s"] + 0.5
+    started = _call(
+        server, "fds_run_simulation", path="run.fds", restart=True, t_end=end
+    )
+    assert started["notes"][:2] == [
+        "set RESTART=.TRUE. in &MISC",
+        f"set T_END={end:g} in &TIME",
+    ]
+    assert "restarts from run_1.restart" in started["notes"]
+    finished = _wait(server, "run.fds")
+    assert finished["state"] == "completed"
+    assert finished["simulated_time_s"] == pytest.approx(end, abs=0.11)
+    assert finished["progress"] == 1.0
+    with pytest.raises(ToolError, match="not beyond"):
+        _call(server, "fds_run_simulation", path="run.fds")
+    _call(server, "fds_run_simulation", path="run.fds", restart=False, t_end=0.5)
+    assert "RESTART" not in case.read_text()
+    assert _wait(server, "run.fds")["state"] == "completed"

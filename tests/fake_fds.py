@@ -6,6 +6,8 @@ parsed by fds_mcp.outfile, 0.1 s of simulated time per step, and honours ``CHID.
 exit code 0 and no CHID.out, like FDS 6.11.2), ``crash`` (exit code 3 mid-run) or
 ``missing_library`` (the Linux loader message and exit code 127, before any output).
 ``FAKE_FDS_STEP_S``: wall-clock seconds per step (default 0.01).
+A stop writes ``CHID_1.restart``; with ``RESTART=T`` in the input, the run goes on from
+it and is appended to ``CHID.out`` after a short header, as FDS 6.11.2 does.
 """
 
 from __future__ import annotations
@@ -43,20 +45,25 @@ def main(arguments: list[str]) -> int:
         return 0
     print(f"Starting fake FDS on {input_file.name}")
     print(f"token visible: {'FDS_MCP_TOKEN' in os.environ}")
-    with Path(f"{chid}.out").open("w", encoding="utf-8") as out:
+    restart = re.search(r"RESTART\s*=\s*\.?T", text, re.IGNORECASE) is not None
+    step = int(Path(f"{chid}_1.restart").read_text(encoding="utf-8")) if restart else 0
+    with Path(f"{chid}.out").open("a" if restart else "w", encoding="utf-8") as out:
         out.write(
+            "\n Fire Dynamics Simulator\n\n"
             " Revision         : FDS-6.11.2-fake\n"
             f" Job ID string    : {chid}\n"
             f" Number of MPI Processes:  {processes}\n"
             f" Number of OpenMP Threads:  {os.environ.get('OMP_NUM_THREADS', '1')}\n"
-            f" Simulation End Time (s)          {t_end}\n"
-            " Total Number of Grid Cells          1000\n\n"
         )
-        return _steps(out, chid, t_end, mode)
+        if not restart:
+            out.write(
+                f" Simulation End Time (s)          {t_end}\n"
+                " Total Number of Grid Cells          1000\n\n"
+            )
+        return _steps(out, chid, t_end, mode, step)
 
 
-def _steps(out: TextIO, chid: str, t_end: float, mode: str) -> int:
-    step = 0
+def _steps(out: TextIO, chid: str, t_end: float, mode: str, step: int) -> int:
     while step * STEP_S < t_end - 1e-9:
         step += 1
         out.write(
@@ -68,6 +75,7 @@ def _steps(out: TextIO, chid: str, t_end: float, mode: str) -> int:
         if mode == "crash" and step == 3:
             return 3
         if Path(f"{chid}.stop").exists():
+            Path(f"{chid}_1.restart").write_text(str(step), encoding="utf-8")
             out.write(f"\nSTOP: FDS stopped by user (CHID: {chid})\n")
             return 0
     out.write(f"\nSTOP: FDS completed successfully (CHID: {chid})\n")

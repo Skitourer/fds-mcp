@@ -8,6 +8,7 @@ outside the server can be followed too.
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import shutil
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import IO
 
 from .geometry import Domain, build_domain
+from .inputedit import InputEditError, remove_parameter, set_parameter
 from .outfile import MAX_MESSAGES, OutStatus, parse_out_file
 from .parser import NamelistRecord, parse_file
 from .summary import DEFAULT_T_END
@@ -77,6 +79,8 @@ class Job:
     started: float
     mpi_processes: int
     openmp_threads: int
+    # CHID.out as it was before the launch (modification time in ns, size), if any.
+    earlier_out: tuple[int, int] | None = None
 
 
 @dataclass
@@ -185,6 +189,76 @@ def build_command(
     return command
 
 
+def edit_for_run(
+    text: str, restart: bool | None, t_end: float | None
+) -> tuple[str, list[str]]:
+    """Input text with RESTART and T_END as asked, and notes on what changed."""
+    notes: list[str] = []
+    try:
+        if restart is True:
+            edited = set_parameter(text, "MISC", "RESTART", ".TRUE.")
+            if edited != text:
+                notes.append("set RESTART=.TRUE. in &MISC")
+            text = edited
+        elif restart is False:
+            edited = remove_parameter(text, "MISC", "RESTART")
+            if edited != text:
+                notes.append(
+                    "removed RESTART from &MISC (the run starts from the beginning)"
+                )
+            text = edited
+        if t_end is not None:
+            text = set_parameter(text, "TIME", "T_END", fortran_real(t_end))
+            notes.append(f"set T_END={t_end:g} in &TIME")
+    except InputEditError as error:
+        raise LaunchError(str(error)) from error
+    return text, notes
+
+
+def fortran_real(value: float) -> str:
+    """A real literal as FDS inputs write it: ``130.``, ``1.5``, ``2.5e-05``."""
+    return f"{int(value)}." if value == int(value) else repr(value)
+
+
+def check_restart(
+    records: list[NamelistRecord], case: Case, mesh_count: int
+) -> list[str]:
+    """Refuse a restart FDS would reject: missing CHID_n.restart, or nothing left to run.
+
+    FDS writes one ``CHID_n.restart`` per mesh when stopped by ``CHID.stop`` or every
+    ``DT_RESTART`` s, and reads those of ``RESTART_CHID`` if set (checked with FDS 6.11.2).
+    """
+    misc = next((record for record in records if record.group == "MISC"), None)
+    if misc is None or misc.params.get("RESTART") is not True:
+        return []
+    restart_chid = _checked_chid((misc.text("RESTART_CHID") or case.chid).strip())
+    names = [
+        f"{restart_chid}_{mesh}.restart" for mesh in range(1, max(1, mesh_count) + 1)
+    ]
+    missing = [name for name in names if not (case.directory / name).is_file()]
+    if missing:
+        raise LaunchError(
+            f"&MISC RESTART=.TRUE. but {' and '.join(missing[:3])}"
+            + (f" (and {len(missing) - 3} more)" if len(missing) > 3 else "")
+            + " missing: FDS writes restart files when a run is stopped "
+            "(fds_stop_simulation) or every DT_RESTART s. Use restart=false to start "
+            "from the beginning."
+        )
+    out_file = case.output(".out")
+    if restart_chid == case.chid and out_file.is_file():
+        simulated = parse_out_file(out_file).simulated_time_s
+        end = input_end_time(records)
+        if simulated is not None and end <= simulated:
+            raise LaunchError(
+                f"T_END = {end:g} s is not beyond the {simulated:g} s already "
+                "simulated: give a larger t_end."
+            )
+    return [
+        f"restarts from {names[0]}"
+        + (" and the other meshes" if len(names) > 1 else "")
+    ]
+
+
 def input_end_time(records: list[NamelistRecord]) -> float:
     """T_END of &TIME, or the FDS default."""
     for record in records:
@@ -278,16 +352,17 @@ class JobManager:
                 "spaces, '_', '-', '.' and parentheses: rename the file."
             )
         case, records = self.load_case(input_file)
-        check_processes(
-            build_domain(records), mpi_processes, openmp_threads, self.cpu_count
-        )
+        domain = build_domain(records)
+        check_processes(domain, mpi_processes, openmp_threads, self.cpu_count)
         check_file_references(records, case.directory, self.workspace)
+        restart_notes = check_restart(records, case, len(domain.meshes))
         command = build_command(
             self._fds(), self._mpiexec(mpi_processes), mpi_processes, input_file.name
         )
         with self._lock:
             self._check_capacity(input_file)
-            notes = _remove_stale_stop_file(case)
+            notes = restart_notes + _remove_stale_stop_file(case)
+            earlier_out = file_signature(case.output(".out"))
             job = Job(
                 case=case,
                 process=_spawn(command, case, openmp_threads),
@@ -295,9 +370,26 @@ class JobManager:
                 started=time.monotonic(),
                 mpi_processes=mpi_processes,
                 openmp_threads=openmp_threads,
+                earlier_out=earlier_out,
             )
             self.jobs[input_file] = job
         return job, notes
+
+    def prepare(
+        self, input_file: Path, restart: bool | None, t_end: float | None
+    ) -> list[str]:
+        """Write RESTART and T_END into the input file; return what was changed.
+
+        ``restart``: True sets ``&MISC RESTART=.TRUE.``, False removes it, None keeps
+        the file as is.
+        """
+        if t_end is not None and not (math.isfinite(t_end) and t_end > 0):
+            raise LaunchError("t_end must be a positive number of seconds.")
+        original = input_file.read_text(encoding="utf-8")
+        text, notes = edit_for_run(original, restart, t_end)
+        if text != original:
+            input_file.write_text(text, encoding="utf-8")
+        return notes
 
     def status(self, input_file: Path) -> tuple[Case, RunStatus]:
         """State of the run of this input file, tracked or not."""
@@ -307,7 +399,12 @@ class JobManager:
         # before it exits, so an ended process always comes with its final files.
         exit_code = job.process.poll() if job is not None else None
         out_file = case.output(".out")
-        out = parse_out_file(out_file) if out_file.is_file() else None
+        # A CHID.out unchanged since the launch belongs to an earlier run: FDS has not
+        # written yet, and that run's final message must not end this one. Size and
+        # time together: some file systems stamp times with a coarse clock.
+        signature = file_signature(out_file)
+        stale = job is not None and signature == job.earlier_out
+        out = parse_out_file(out_file) if signature and not stale else None
         if out is not None and out.end_time_s is None:
             # A restart does not print the end time in CHID.out.
             out.end_time_s = input_end_time(records)
@@ -374,6 +471,15 @@ class JobManager:
                 "FDS_MPIEXEC before starting the server."
             )
         return (found,)
+
+
+def file_signature(path: Path) -> tuple[int, int] | None:
+    """Modification time (ns) and size of a file, or None when it does not exist."""
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
 
 
 def _remove_stale_stop_file(case: Case) -> list[str]:
