@@ -17,3 +17,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0013 – HRR obtenu comparé au HRR prescrit](0013-hrr-check.md)
 - [ADR 0014 – File d'attente de calculs en mémoire](0014-run-queue.md)
 - [ADR 0015 – Les outils écrivent les fichiers d'entrée](0015-tools-write-input-files.md)
+- [ADR 0016 – Constructeur de cas de feu de local](0016-case-builder.md)

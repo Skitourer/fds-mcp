@@ -299,3 +299,32 @@ def test_tools_restart_a_stopped_simulation(
     # FDS appends the restarted run to the CSV files: times run up to the new end.
     assert hrr["statistics"]["final"] is not None
     assert hrr["points"][-1][0] == pytest.approx(end)
+
+
+def test_built_case_runs_and_burns_as_prescribed(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    built = _tool(
+        server,
+        "fds_build_case",
+        path="built.fds",
+        title="Built by fds_build_case",
+        room=[1, 1, 1],
+        cell_size=0.1,
+        fire={"x": 0.5, "y": 0.5, "side": 0.2, "hrr_kw": 20},
+        fuel="PROPANE",
+        soot_yield=0.024,
+        co_yield=0.005,
+        t_end=3,
+        openings=[{"wall": "x_max", "start": 0.2, "end": 0.8, "bottom": 0, "top": 0.9}],
+        devices=[{"id": "T", "quantity": "TEMPERATURE", "x": 0.5, "y": 0.5, "z": 0.8}],
+        slices=[{"quantity": "TEMPERATURE", "axis": "y", "position": 0.5}],
+    )
+    assert built["validation"]["valid"], built["validation"]
+    _tool(server, "fds_run_simulation", path="built.fds")
+    done = _status_until(
+        server, "built.fds", lambda s: s["state"] not in ("queued", "running")
+    )
+    assert done["state"] == "completed", done
+    assert done["hrr_check"]["verdict"] == "as prescribed", done["hrr_check"]

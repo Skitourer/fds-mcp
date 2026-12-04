@@ -6,6 +6,7 @@ from mcp.server.mcpserver import MCPServer
 
 from ..config import Settings
 from ..runner import JobManager
+from .builder import register_builder_tools
 from .comparison import register_comparison_tools
 from .files import register_file_tools
 from .guide import register_guide
@@ -27,6 +28,7 @@ def register_tools(mcp: MCPServer, settings: Settings) -> None:
     )
     register_input_tools(mcp, paths)
     register_file_tools(mcp, paths, manager)
+    register_builder_tools(mcp, paths, manager)
     register_result_tools(mcp, paths)
     register_comparison_tools(mcp, paths)
     register_slice_tools(mcp, paths)

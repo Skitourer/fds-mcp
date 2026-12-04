@@ -221,3 +221,47 @@ def test_edit_refuses_a_file_that_is_not_utf8(call: Call, workspace: Path) -> No
         call(
             "fds_edit_input", path="latin.fds", group="TIME", parameter="T_END", value=5
         )
+
+
+OFFICE: dict[str, Any] = {
+    "path": "study/office.fds",
+    "title": "Office fire",
+    "room": [4, 3, 2.5],
+    "cell_size": 0.1,
+    "fire": {"x": 2, "y": 1.5, "side": 0.6, "hrr_kw": 500, "growth": "fast"},
+    "fuel": "POLYURETHANE",
+    "soot_yield": 0.1,
+    "co_yield": 0.04,
+    "t_end": 300,
+    "openings": [{"wall": "x_max", "start": 1, "end": 1.9, "bottom": 0, "top": 2}],
+    "devices": [{"id": "T_head", "quantity": "TEMPERATURE", "x": 1, "y": 1, "z": 1.8}],
+    "slices": [{"quantity": "VISIBILITY", "axis": "z", "position": 1.8}],
+}
+
+
+def test_build_case(call: Call, workspace: Path) -> None:
+    built = call("fds_build_case", **OFFICE)
+    assert built["path"] == "study/office.fds" and built["chid"] == "office"
+    assert built["cells"] == [40, 30, 25] and built["total_cells"] == 30000
+    assert built["burner"] == {
+        "xb": [1.7, 2.3, 1.2, 1.8],
+        "area_m2": 0.36,
+        "hrrpua_kw_m2": 1388.9,
+    }
+    assert built["growth_time_s"] == pytest.approx(103.3)
+    assert built["validation"]["valid"] is True
+    summary = call("fds_summarize_input", path="study/office.fds")
+    assert summary["fires"][0]["hrr_kw"] == pytest.approx(500, rel=1e-4)
+    with pytest.raises(ToolError, match="already exists"):
+        call("fds_build_case", **OFFICE)
+    with pytest.raises(ToolError, match="fire centre must be inside"):
+        call(
+            "fds_build_case",
+            **{**OFFICE, "overwrite": True, "fire": {**OFFICE["fire"], "x": 9}},
+        )
+    with pytest.raises(ToolError, match="becomes the CHID"):
+        call("fds_build_case", **{**OFFICE, "path": "office fire.fds"})
+    with pytest.raises(ToolError, match=r"room must be \[length, width, height\]"):
+        call("fds_build_case", **{**OFFICE, "path": "b.fds", "room": [4, 3]})
+    with pytest.raises(ToolError, match="cannot contain both"):
+        call("fds_build_case", **{**OFFICE, "path": "c.fds", "title": 'it\'s "x"'})

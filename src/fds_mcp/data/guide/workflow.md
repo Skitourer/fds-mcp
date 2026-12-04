@@ -5,6 +5,8 @@ Typical sequence for an FDS input file (`.fds`):
 0. Without access to the server's files (e.g. a web chat): `fds_list_files` to find
    cases, `fds_read_input` to read one, `fds_write_input` to create a file (each
    write returns the validation) and `fds_edit_input` to change one parameter.
+   For a fire in a rectangular room, `fds_build_case` writes a complete, valid file
+   from a short description (room, cell size, fire, fuel yields, openings, devices).
 
 1. `fds_validate_input` — fix every `error` (FDS would stop or silently drop
    something), review `warning`s, read `info`s (mesh resolution D*/dx).
