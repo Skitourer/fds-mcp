@@ -1,0 +1,46 @@
+# Outils
+
+Tout est exposé sous forme d'outils (aucun client n'a besoin des resources ou des
+prompts) ; les noms commencent par `fds_`, les choix sont des énumérations. Les chemins
+sont absolus ou relatifs au
+[dossier de travail](install.md#options-et-variables-denvironnement) du serveur.
+
+Ordre habituel : `fds_validate_input` → `fds_summarize_input` → `fds_run_simulation` →
+`fds_get_status` jusqu'à la fin du calcul → `fds_read_results` et `fds_read_slice`.
+
+## Fichiers d'entrée
+
+| Outil | Rôle |
+|---|---|
+| `fds_validate_input(path, min_level)` | Vérifie un `.fds` : groupes/paramètres inconnus (référence extraite du source de FDS 6.11.2), `&HEAD`, `&TIME`/`T_END`, `&MESH`, OBST/VENT/DEVC dans les maillages (`MULT` développé), références `SURF_ID`/`MATL_ID`/`PROP_ID`/`CTRL_ID`/`DEVC_ID`/`PART_ID`/`RAMP` non définies, ID en double, D*/dx de chaque feu, cellules mal réparties entre processus MPI (`MESH`/`MPI_PROCESS`). Chaque constat a un niveau (`error`, `warning`, `info`), un code et une ligne ; `min_level` les filtre. |
+| `fds_summarize_input(path)` | Maillages, cellules, tailles de maille, durée, feux (HRRPUA × surface → HRR), devices par `QUANTITY`, sorties demandées. |
+
+Exemple de résumé de `fds_validate_input` :
+
+```text
+simple_test.fds: OK - 0 error(s), 0 warning(s), 1 info(s)
+[info] line 9 &SURF: fire SURF 'BURNER': HRR ~ 160.0 kW (1000 kW/m2 x 0.16 m2), D* = 0.461 m, dx = 0.1 m, D*/dx = 4.6 (4-10: coarse)
+```
+
+## Lancement de FDS
+
+| Outil | Rôle |
+|---|---|
+| `fds_run_simulation(path, mpi_processes, openmp_threads)` | Valide le fichier (refusé s'il contient des erreurs), puis lance FDS en arrière-plan dans le dossier du fichier et renvoie un `job_id` (le chemin du fichier). |
+| `fds_get_status(job_id)` | `running`, `completed`, `stopped by user`, `failed` ou `not started` ; temps simulé, avancement, pas de temps, CFL, lignes `ERROR`/`WARNING` de `CHID.out` et `CHID.log`. Suit aussi les calculs lancés hors du serveur. |
+| `fds_stop_simulation(job_id)` | Crée `CHID.stop` : FDS s'arrête proprement au pas de temps suivant et écrit un fichier de reprise. |
+
+Détails et réglages : [Lancer FDS](running-fds.md).
+
+## Résultats
+
+| Outil | Rôle |
+|---|---|
+| `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc` : colonnes, unités, min/max/instant du max/valeur finale, aperçu borné ; avec `column`, une série sur une plage de temps, sous-échantillonnée. |
+| `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Sans `slice_number` : les slices structurées (`&SLCF`) du cas, numérotées, avec grandeur, unité et plan (`y = 0.4 m`). Avec un numéro : minimum, maximum et moyenne de ce plan sur tous les maillages à chaque instant de sortie (liste bornée), extrêmes globaux avec instant et position. Lit directement `CHID.smv` et `CHID_*.sf`. |
+
+## Guide
+
+| Outil | Rôle |
+|---|---|
+| `fds_get_guide(topic)` | `topic` = `workflow`, `mesh_resolution` (D*/dx, table des tailles de maille), `best_practices`, `common_errors`, `outputs`. Aussi publié en resources `fds://guide/{topic}` pour les clients qui les utilisent. |

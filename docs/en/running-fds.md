@@ -1,0 +1,45 @@
+# Running FDS
+
+`fds_run_simulation` starts FDS on a `.fds` file of the workspace and returns at once;
+`fds_get_status` follows the run and `fds_stop_simulation` ends it cleanly.
+
+## Settings
+
+The program is fixed by the server, never by the client:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FDS_EXECUTABLE` | `fds` on the PATH | FDS program. |
+| `FDS_MPIEXEC` | `mpiexec` on the PATH | MPI launcher, used when `mpi_processes > 1` (`mpiexec -n N fds case.fds`). |
+| `FDS_MCP_MAX_JOBS` | 1 | Runs allowed at the same time. |
+
+On Windows, start the server from a shell where `fds` works (the FDS command prompt, or
+after `fdsinit`) so that FDS and Intel MPI find their libraries.
+
+## Before the start
+
+The run is refused, with the reason and the fix, when:
+
+- `fds_validate_input` finds an error in the file;
+- the process counts break the FDS rules: more MPI processes than meshes, more meshes
+  than processes without `MPI_PROCESS` on every `MESH`, an `MPI_PROCESS` beyond the
+  last process (FDS `ERROR(112)`, `ERROR(115)`, `ERROR(114)`);
+- `mpi_processes × openmp_threads` exceeds the CPUs of the server;
+- `FDS_MCP_MAX_JOBS` runs are already going, or the same file is already running;
+- the file would make FDS run shell text or read files outside the workspace (see
+  [security](http.md#security-model)).
+
+A `CHID.stop` left by an earlier stop is removed (FDS refuses to start with it).
+
+## During and after the run
+
+- FDS runs in the folder of the input file, writes its outputs there and its console
+  output to `CHID.log`. It keeps running if the client closes the server.
+- `fds_get_status` combines the process state, `CHID.out` and `CHID.log`: FDS 6.11
+  reports input errors only on its console and exits with code 0.
+- The `job_id` is the path of the input file: after a server restart, or for a run
+  started by hand, `fds_get_status` rebuilds the state from the files.
+- `fds_stop_simulation` creates `CHID.stop`; FDS checks it at each time step, writes its
+  outputs and a restart file, then ends. A run that ignores it must be stopped by hand.
+
+Design: [ADR 0007](adr/0007-running-fds-from-the-server.md).

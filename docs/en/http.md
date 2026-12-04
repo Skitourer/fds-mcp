@@ -1,0 +1,38 @@
+# HTTP transport and security
+
+## Start the HTTP server
+
+=== "bash"
+
+    ```bash
+    export FDS_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+    uvx fds-mcp-server --http --workspace /path/to/cases          # http://127.0.0.1:8000/mcp
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    $env:FDS_MCP_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+    uvx fds-mcp-server --http --workspace C:\FDS\cases
+    ```
+
+Clients connect to `http://<host>:<port>/mcp` with `Authorization: Bearer <token>`
+([client configuration](install.md#client-configuration)).
+
+## Security model
+
+- Every request needs `Authorization: Bearer <FDS_MCP_TOKEN>` (16 characters minimum,
+  compared in constant time); the server refuses to start without it.
+- Every path must resolve inside the workspace (default: the current folder); `..` and
+  symbolic links pointing outside are refused; responses show paths relative to it.
+- No tool runs a command chosen by the client: `fds_run_simulation` only starts the FDS
+  (and `mpiexec`) programs configured on the server, without a shell, on a `.fds` file
+  of the workspace. It refuses inputs that would make FDS run shell text
+  (`&DUMP RESULTS_DIR`, passed unquoted to `mkdir -p` by FDS), read files outside the
+  workspace (`&CATF`), or file names with shell characters; FDS does not receive
+  `FDS_MCP_TOKEN`.
+- The server listens on `127.0.0.1` by default, with the MCP SDK's DNS-rebinding
+  protection; to expose it on a network, put it behind an HTTPS reverse proxy.
+
+Design: [ADR 0003](adr/0003-client-neutral-tools-and-http.md),
+[ADR 0007](adr/0007-running-fds-from-the-server.md).

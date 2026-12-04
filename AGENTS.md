@@ -246,8 +246,10 @@ approved. An approval covers the proposed action only.
 - **Tool output language**: MCP tool results (messages, summaries) are in English and are
   not translated resources (§1): their reader is an LLM client, which answers the user in
   the user's language. No i18n layer is needed.
-- **Documentation site**: MkDocs Material (§7) is not set up yet; until then the docs are
-  `README.md` / `README.fr.md` and `docs/adr/`.
+- **Documentation site**: Zensical (MkDocs successor, same Material look) replaces MkDocs
+  Material (§7), with one build per language instead of mkdocs-static-i18n:
+  `docs/en/` is the source, `docs/fr/` the mirror with the same file names (ADR 0009).
+  Published on GitHub Pages by `.github/workflows/docs.yml`. No generated API reference.
 
 ## Project specifics
 
@@ -286,6 +288,8 @@ uv run pytest -m fds         # tests that run a real FDS (FDS_EXECUTABLE or fds 
 uv run poe format            # format
 uv build                     # wheel + sdist (published by .github/workflows/publish.yml)
 uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z   # refresh reference
+uv run poe docs              # strict docs build, EN then FR, into site/ (same as CI)
+uv run poe docs-serve        # live preview of the English docs
 ```
 
 ### Layout
@@ -309,6 +313,9 @@ src/fds_mcp/
                  per tool family
   server.py      CLI (stdio default, --http), build_server()
 tests/data/      FDS Verification/Validation inputs, real CSV outputs, synthetic .out
+docs/en/         documentation source (Zensical, zensical.toml), ADRs in docs/en/adr/
+docs/fr/         French mirror (zensical.fr.toml, built into site/fr/)
+scripts/         build_docs.py (both languages), extract_namelists.py
 ```
 
 Business logic stays out of `tools/`; tools only check paths and turn exceptions into

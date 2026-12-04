@@ -21,11 +21,12 @@ classifiers = [
     "Operating System :: MacOS",
     "Environment :: Console",
 ]
-# FastMCP lives in mcp 1.x; mcp 2.x renamed it MCPServer (see docs/adr/0001).
+# MCPServer from the official SDK 2.x (docs/en/adr/0008-mcp-2x-mcpserver.md).
 dependencies = ["mcp[cli]>=2.3,<3"]
 
 [project.urls]
 Homepage = "https://github.com/Skitourer/fds-mcp-server"
+Documentation = "https://skitourer.github.io/fds-mcp-server/"
 Repository = "https://github.com/Skitourer/fds-mcp-server"
 Issues = "https://github.com/Skitourer/fds-mcp-server/issues"
 
@@ -42,6 +43,7 @@ dev = [
     "ruff>=0.15",
     "poethepoet>=0.37",
     "pre-commit>=4.3",
+    "zensical>=0.1.5",
 ]
 
 [build-system]
@@ -94,6 +96,8 @@ lint = "ruff check ."
 typecheck = "pyright"
 test = "pytest --cov"
 check = ["lint", "_format-check", "typecheck", "test"]
+docs = "python scripts/build_docs.py"
+docs-serve = "zensical serve"
 
 [tool.poe.tasks._format-check]
 cmd = "ruff format --check ."

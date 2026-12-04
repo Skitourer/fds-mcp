@@ -1,0 +1,34 @@
+# Architecture
+
+The server is a thin MCP layer over pure business modules. Tools only check paths and
+turn exceptions into `ToolError` messages that say what to do next.
+
+```mermaid
+flowchart LR
+    client[MCP client] -- stdio or HTTP + token --> server[server.py / http.py<br>MCPServer]
+    server --> tools[tools/<br>paths, ToolError]
+    tools --> parser[parser.py<br>namelist records]
+    parser --> validation[validation.py<br>summary.py]
+    validation --> geometry[geometry.py<br>fires.py]
+    tools --> results[results.py<br>slices.py]
+    tools --> runner[runner.py<br>FDS processes]
+    runner --> outfile[outfile.py<br>CHID.out]
+    tools --> guide[guide.py<br>data/guide]
+```
+
+| Module | Role |
+|---|---|
+| `parser.py` | Namelist records → `NamelistRecord(group, params, line)` (own parser, [ADR 0002](adr/0002-own-namelist-parser.md)). |
+| `reference.py` | Known groups and parameters, extracted from the FDS 6.11.2 `Source/*.f90`. |
+| `geometry.py`, `fires.py` | Meshes with `MULT` expansion, boxes, burning surfaces, HRR estimate, D*/dx. |
+| `validation.py`, `summary.py` | `fds_validate_input` checks and `fds_summarize_input` (pure). |
+| `results.py`, `slices.py` | FDS CSV reader; `CHID.smv` index and `.sf` slice reader ([ADR 0006](adr/0006-own-slice-reader.md)). |
+| `runner.py`, `outfile.py` | Launch checks and FDS processes; `CHID.out` parser ([ADR 0007](adr/0007-running-fds-from-the-server.md)). |
+| `guide.py` | `fds_get_guide` topics (`data/guide/*.md`). |
+| `tools/` | MCP layer: registration, workspace confinement (`PathPolicy`), one module per tool family. |
+| `server.py`, `http.py`, `config.py` | Command line, stdio and streamable HTTP behind the bearer token, settings. |
+
+Client-neutral rules for every tool ([ADR 0003](adr/0003-client-neutral-tools-and-http.md)):
+a tool rather than a resource or prompt, `fds_` prefix, simple typed parameters with
+enums, self-contained descriptions, compact structured output with bounded lists, paths
+through the workspace policy, no command line accepted from the client.

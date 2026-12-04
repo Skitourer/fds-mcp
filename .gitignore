@@ -23,3 +23,5 @@ htmlcov/
 # Real FDS slice outputs used by the tests
 !tests/data/slices/*.smv
 !tests/data/slices/*.sf
+# Documentation site built by `uv run poe docs`
+site/
