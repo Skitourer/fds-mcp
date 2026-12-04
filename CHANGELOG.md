@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.13.0...v0.14.0) (2026-12-04)
+
+
+### Features
+
+* build a room fire case from a structured description ([#60](https://github.com/Skitourer/fds-mcp-server/issues/60)) ([062883b](https://github.com/Skitourer/fds-mcp-server/commit/062883b0030bb44224007369a802aa4e3aef26a0))
+
 ## [0.13.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.12.0...v0.13.0) (2026-12-04)
 
 

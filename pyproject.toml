@@ -1,6 +1,6 @@
 [project]
 name = "fds-mcp-server"
-version = "0.13.0"
+version = "0.14.0"
 description = "MCP server for Fire Dynamics Simulator (FDS, NIST): validate and summarise inputs, read results. Works with any MCP client."
 readme = "README.md"
 requires-python = ">=3.11"
