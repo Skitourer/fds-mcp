@@ -201,8 +201,10 @@ def test_tools_run_follow_and_read_a_simulation(
     status = _status_until(server, started["job_id"], lambda s: s["state"] != "running")
     assert status["state"] == "completed", status
     assert status["progress"] == 1.0
+    assert status["hrr_check"]["comparable"] is True, status["hrr_check"]
     results = _tool(server, "fds_read_results", directory=".", chid="tool_run")
     assert results["files"][0]["columns"][0]["name"] == "HRR"
+    assert results["hrr_check"]["prescribed_peak_kw"] == pytest.approx(20.0)
 
 
 def test_tools_stop_a_simulation(fds_executable: str, tmp_path: Path) -> None:

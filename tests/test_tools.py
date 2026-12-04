@@ -143,6 +143,8 @@ def test_read_results(call: Call) -> None:
         preview_rows=-3,
     )
     assert len(report["files"]) == 2
+    # The input file is not next to these outputs.
+    assert report["hrr_check"]["comparable"] is False
     hrr_only = call(
         "fds_read_results",
         directory=str(RESULTS_DIR),
@@ -150,6 +152,17 @@ def test_read_results(call: Call) -> None:
         file="hrr",
     )
     assert [file["kind"] for file in hrr_only["files"]] == ["hrr"]
+    checked = call(
+        "fds_read_results", directory=str(DATA_DIR / "hrr"), chid="sealed_burner"
+    )
+    assert checked["hrr_check"]["verdict"] == "below"
+    hrr_file_only = call(
+        "fds_read_results",
+        directory=str(DATA_DIR / "hrr"),
+        chid="sealed_burner",
+        file="hrr",
+    )
+    assert "hrr_check" in hrr_file_only
     series = call(
         "fds_read_results",
         directory=str(RESULTS_DIR),

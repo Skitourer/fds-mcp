@@ -10,7 +10,7 @@ flowchart LR
     tools --> parser[parser.py<br>namelist records]
     parser --> validation[validation.py<br>summary.py]
     validation --> geometry[geometry.py<br>fires.py]
-    tools --> results[results.py<br>comparison.py<br>slices.py]
+    tools --> results[results.py<br>comparison.py<br>slices.py<br>hrrcheck.py]
     tools --> runner[runner.py<br>FDS processes]
     runner --> outfile[outfile.py<br>CHID.out]
     tools --> guide[guide.py<br>data/guide]
@@ -23,6 +23,7 @@ flowchart LR
 | `geometry.py`, `fires.py` | Meshes with `MULT` expansion, boxes, burning surfaces, HRR estimate, D*/dx. |
 | `validation.py`, `summary.py` | `fds_validate_input` checks and `fds_summarize_input` (pure). |
 | `results.py`, `slices.py` | FDS CSV reader; `CHID.smv` index and `.sf` slice reader ([ADR 0006](adr/0006-own-slice-reader.md)). |
+| `hrrcheck.py` | HRR obtained against the HRR prescribed by the burners (`hrr_check`, [ADR 0013](adr/0013-hrr-check.md)). |
 | `comparison.py` | One column of several runs aligned on the reference times ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `runner.py`, `outfile.py` | Launch checks and FDS processes; `CHID.out` parser ([ADR 0007](adr/0007-running-fds-from-the-server.md)). |
 | `steps.py` | Speed and remaining time from `CHID_steps.csv` (`fds_get_status`). |

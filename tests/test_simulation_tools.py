@@ -52,6 +52,12 @@ def test_run_then_status_then_results(tmp_path: Path) -> None:
     assert status["progress"] == 1.0
     assert status["tracked"] is True
     assert "fds_read_results" in status["message"]
+    assert "hrr_check" not in status
+    (tmp_path / "cases" / "run_hrr.csv").write_text(
+        "s,kW\nTime,HRR\n0,0\n1,0\n", encoding="utf-8"
+    )
+    checked = _call(server, "fds_get_status", job_id="cases/run.fds")
+    assert checked["hrr_check"]["reason"].startswith("no burner")
     stop = _call(server, "fds_stop_simulation", job_id="cases/run.fds")
     assert stop["stop_requested"] is False
     assert not (tmp_path / "cases" / "run.stop").exists()
