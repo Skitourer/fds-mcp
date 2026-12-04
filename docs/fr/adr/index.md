@@ -11,3 +11,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0007 – Lancement de FDS depuis le serveur](0007-running-fds-from-the-server.md)
 - [ADR 0008 – `MCPServer` sur le SDK `mcp` 2.x](0008-mcp-2x-mcpserver.md)
 - [ADR 0009 – Site de documentation avec Zensical, une construction par langue](0009-zensical-one-build-per-language.md)
+- [ADR 0010 – Franchissements de seuil dans `fds_read_results`](0010-threshold-crossings-in-read-results.md)

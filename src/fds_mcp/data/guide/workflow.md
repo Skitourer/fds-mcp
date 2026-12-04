@@ -12,7 +12,8 @@ Typical sequence for an FDS input file (`.fds`):
    be followed with `fds_get_status` too. Use `mpi_processes` only with several
    meshes (one process per mesh, or `MPI_PROCESS` on every `MESH`).
 4. `fds_read_results` — heat release rate (`CHID_hrr.csv`) and device time series
-   (`CHID_devc.csv`); ask for one column over a time window for details.
+   (`CHID_devc.csv`); ask for one column over a time window for details, or give a
+   `threshold` to get the first time each device crosses a tenability limit.
 5. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,
    maximum and mean over time of one plane, e.g. temperature or visibility.
 

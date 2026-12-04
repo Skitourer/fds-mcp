@@ -10,6 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from ..results import (
     DEFAULT_MAX_POINTS,
     DEFAULT_PREVIEW_ROWS,
+    Crossing,
     ResultsError,
     read_results,
 )
@@ -32,6 +33,8 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         t_end: float | None = None,
         preview_rows: int = DEFAULT_PREVIEW_ROWS,
         max_points: int = DEFAULT_MAX_POINTS,
+        threshold: float | None = None,
+        crossing: Crossing = "above",
     ) -> dict[str, object]:
         """Read the time series FDS writes to CHID_hrr.csv and CHID_devc.csv.
 
@@ -39,6 +42,13 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         and final value, plus the first and last `preview_rows` rows (first 8
         columns). With `column`: that column between `t_start` and `t_end`, at
         most `max_points` points (evenly downsampled) and its statistics.
+
+        With `threshold`: the first time a column crosses it (tenability checks,
+        e.g. temperature above 60 or visibility below 10), linearly interpolated
+        from every row of the time window, not from downsampled points. With
+        `column` the series gets a `threshold` entry; without it, `crossings`
+        lists every column of the selected files (set `file`), earliest first,
+        then those that never cross.
 
         Args:
             directory: folder holding the outputs (usually the folder of the .fds
@@ -51,10 +61,14 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             t_end: end of the time window in s (with `column`).
             preview_rows: rows shown at each end of a file (0 to 50).
             max_points: maximum points returned for `column` (2 to 2000).
+            threshold: value to test, in the unit of the column.
+            crossing: "above" (value >= threshold, e.g. temperature) or "below"
+                (value <= threshold, e.g. visibility, oxygen).
 
         Returns:
-            `files` (overview) or `series` (one column); times in s, values in the
-            unit given for each column.
+            `files` (overview), `series` (one column) or `crossings` (threshold
+            without column); times in s, values in the unit given for each column;
+            a crossing time is null when the threshold is never reached.
         """
         folder = paths.directory(directory)
         try:
@@ -67,6 +81,8 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 t_end=t_end,
                 preview_rows=min(max(0, preview_rows), 50),
                 max_points=min(max(2, max_points), 2000),
+                threshold=threshold,
+                crossing=crossing,
             )
         except ResultsError as error:
             raise ToolError(str(error)) from error

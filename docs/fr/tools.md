@@ -36,7 +36,7 @@ Détails et réglages : [Lancer FDS](running-fds.md).
 
 | Outil | Rôle |
 |---|---|
-| `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc` : colonnes, unités, min/max/instant du max/valeur finale, aperçu borné ; avec `column`, une série sur une plage de temps, sous-échantillonnée. |
+| `fds_read_results(directory, chid, file, column, t_start, t_end, threshold, crossing, …)` | `file` = `all`/`hrr`/`devc` : colonnes, unités, min/max/instant du max/valeur finale, aperçu borné ; avec `column`, une série sur une plage de temps, sous-échantillonnée. Avec `threshold` et `crossing` (`above`/`below`) : premier instant où chaque colonne franchit le seuil, interpolé à partir de toutes les lignes (critères de tenabilité, [ADR 0010](adr/0010-threshold-crossings-in-read-results.md)). |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Sans `slice_number` : les slices structurées (`&SLCF`) du cas, numérotées, avec grandeur, unité et plan (`y = 0.4 m`). Avec un numéro : minimum, maximum et moyenne de ce plan sur tous les maillages à chaque instant de sortie (liste bornée), extrêmes globaux avec instant et position. Lit directement `CHID.smv` et `CHID_*.sf`. |
 
 ## Guide

@@ -35,7 +35,7 @@ Details and settings: [Running FDS](running-fds.md).
 
 | Tool | Purpose |
 |---|---|
-| `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. |
+| `fds_read_results(directory, chid, file, column, t_start, t_end, threshold, crossing, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. With `threshold` and `crossing` (`above`/`below`): first time each column crosses the threshold, interpolated from every row (tenability checks, [ADR 0010](adr/0010-threshold-crossings-in-read-results.md)). |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Without `slice_number`: the structured slices (`&SLCF`) of the case, numbered, with quantity, unit and plane (`y = 0.4 m`). With a number: minimum, maximum and mean of that plane over every mesh at each output time (bounded), overall extremes with time and location. Reads `CHID.smv` and `CHID_*.sf` directly. |
 
 ## Guide
