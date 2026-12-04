@@ -11,7 +11,8 @@
           "path": "uv.lock",
           "jsonpath": "$.package[?(@.name.value=='fds-mcp-server')].version"
         }
-      ]
+      ],
+      "bump-minor-pre-major": true
     }
   }
 }
