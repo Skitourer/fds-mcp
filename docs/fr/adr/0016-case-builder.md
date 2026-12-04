@@ -17,8 +17,10 @@
 - Conséquences : le client remplit des champs, le serveur garantit un fichier
   cohérent ; les autres géométries partent de là et continuent avec `fds_edit_input`
   ou `fds_write_input`. Les taux de production n'ont pas de valeur par défaut : ce
-  sont des choix d'ingénierie. Les combustibles sont limités à ceux prédéfinis dans
-  FDS 6.11.
+  sont des choix d'ingénierie. Les combustibles sont limités à ceux que FDS 6.11.2
+  accepte sans `&SPEC` (chacun lancé par un test sur FDS réel), plus `POLYURETHANE`,
+  que FDS ne prédéfinit pas : il est écrit avec sa `&SPEC FORMULA` et sa chaleur de
+  combustion tirées du cas de vérification FDS `couch.fds`.
 - Rejeté : des modèles de fichiers à trous (aucun contrôle de cohérence) ; une
   description géométrique générale (obstacles, plusieurs locaux) dès la première
   version (un grand schéma que les petits modèles remplissent mal) ; des taux par

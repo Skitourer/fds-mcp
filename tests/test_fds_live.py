@@ -14,12 +14,13 @@ import subprocess
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
+from fds_mcp.casebuilder import Fire, Fuel, RoomCase, build_room_case
 from fds_mcp.config import Settings
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
@@ -328,3 +329,24 @@ def test_built_case_runs_and_burns_as_prescribed(
     )
     assert done["state"] == "completed", done
     assert done["hrr_check"]["verdict"] == "as prescribed", done["hrr_check"]
+
+
+@pytest.mark.parametrize("fuel", get_args(Fuel))
+def test_every_builder_fuel_is_accepted_by_fds(
+    fds_executable: str, tmp_path: Path, fuel: str
+) -> None:
+    case = RoomCase(
+        chid="fuel",
+        title=fuel,
+        room=(0.4, 0.4, 0.4),
+        cell_size=0.1,
+        fire=Fire(x=0.2, y=0.2, side=0.2, hrr_kw=5.0),
+        fuel=fuel,  # type: ignore[arg-type]
+        soot_yield=0.01,
+        co_yield=0.01,
+        t_end=0.05,
+    )
+    path = tmp_path / "fuel.fds"
+    path.write_text(build_room_case(case).text, encoding="utf-8")
+    result = _run(fds_executable, path)
+    assert "completed successfully" in result.stdout + result.stderr, result.stderr

@@ -71,7 +71,9 @@ def register_builder_tools(
                 peak `hrr_kw` in kW, `growth` "steady" (default), "slow",
                 "medium", "fast" or "ultrafast" (t² curves reaching 1055 kW in
                 600, 300, 150 and 75 s).
-            fuel: gaseous fuel predefined in FDS.
+            fuel: fuel of the reaction; POLYURETHANE is defined by its formula
+                C6.3H7.1N1.0O2.1 and a heat of combustion of 22700 kJ/kg (FDS
+                verification case couch.fds), the others are predefined in FDS.
             soot_yield: kg of soot per kg of fuel (drives visibility), a design
                 value for the burning material, e.g. from the SFPE Handbook.
             co_yield: kg of CO per kg of fuel, also a design value.

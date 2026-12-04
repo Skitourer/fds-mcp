@@ -73,6 +73,10 @@ def test_room_case_is_valid_and_consistent() -> None:
         "XB": [4, 4, 1, 1.9, 0, 2],
         "SURF_ID": "OPEN",
     }
+    assert _records(built.text, "SPEC") == [
+        {"ID": "POLYURETHANE", "FORMULA": "C6.3H7.1N1.0O2.1"}
+    ]
+    assert _records(built.text, "REAC")[0]["HEAT_OF_COMBUSTION"] == 22700
     assert _records(built.text, "DEVC")[0]["ID"] == "T_head"
     assert _records(built.text, "SLCF")[0] == {"PBZ": 1.8, "QUANTITY": "VISIBILITY"}
     assert built.notes == []
@@ -85,6 +89,7 @@ def test_meshes_split_along_x_and_burner_snapped() -> None:
             meshes=4,
             cell_size=0.15,
             fire=Fire(x=0.1, y=2.9, side=0.4, hrr_kw=300.0),
+            fuel="PROPANE",
             openings=[Opening("y_min", 0.5, 1.5, 0.0, 2.0)],
         )
     )
@@ -99,6 +104,7 @@ def test_meshes_split_along_x_and_burner_snapped() -> None:
         in built.notes[0]
     )
     assert "TAU_Q" not in _records(built.text, "SURF")[0]
+    assert _records(built.text, "SPEC") == []
     assert _records(built.text, "VENT")[1]["XB"] == [0.5, 1.5, 0, 0, 0, 2]
 
 

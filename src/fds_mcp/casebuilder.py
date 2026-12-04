@@ -19,8 +19,24 @@ from .inputedit import format_value
 Wall = Literal["x_min", "x_max", "y_min", "y_max"]
 Axis = Literal["x", "y", "z"]
 Growth = Literal["steady", "slow", "medium", "fast", "ultrafast"]
-# Fuels predefined in FDS 6.11 and used by its verification cases.
-Fuel = Literal["PROPANE", "METHANE", "ETHYLENE", "N-HEPTANE", "POLYURETHANE"]
+# Fuels FDS 6.11.2 accepts in &REAC FUEL without a &SPEC (each run with FDS 6.11.2;
+# see test_fds_live.py), plus POLYURETHANE, which FDS does not predefine.
+Fuel = Literal[
+    "PROPANE",
+    "METHANE",
+    "ETHYLENE",
+    "N-HEPTANE",
+    "N-HEXANE",
+    "ETHANOL",
+    "ACETONE",
+    "BENZENE",
+    "TOLUENE",
+    "POLYURETHANE",
+]
+# Defined as in the FDS 6.11.2 verification case Fires/couch.fds.
+DEFINED_FUELS: dict[str, tuple[str, float]] = {
+    "POLYURETHANE": ("C6.3H7.1N1.0O2.1", 22700.0),
+}
 Quantity = Literal["TEMPERATURE", "VISIBILITY", "EXTINCTION COEFFICIENT", "VELOCITY"]
 
 # t² fire growth coefficients in kW/s² (time to reach 1055 kW: 600, 300, 150, 75 s),
@@ -160,8 +176,7 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         f"&TIME T_END={_number(case.t_end)} /",
         f"&MISC TMPA={_number(case.ambient_temperature)} /",
         "",
-        f"&REAC FUEL={format_value(case.fuel)}, SOOT_YIELD={_number(case.soot_yield)}, "
-        f"CO_YIELD={_number(case.co_yield)} /",
+        *_reaction(case),
         _burner_surface(hrrpua, growth_time),
         f"&VENT XB={_box(*burner, 0.0, 0.0)}, SURF_ID='BURNER' /",
         *(_opening(opening, case.room) for opening in case.openings),
@@ -265,6 +280,19 @@ def _burner(
             f"HRRPUA set so the HRR stays {_number(fire.hrr_kw)} kW."
         )
     return edges[0], edges[1], edges[2], edges[3]
+
+
+def _reaction(case: RoomCase) -> list[str]:
+    yields = f"SOOT_YIELD={_number(case.soot_yield)}, CO_YIELD={_number(case.co_yield)}"
+    fuel = format_value(case.fuel)
+    if case.fuel not in DEFINED_FUELS:
+        return [f"&REAC FUEL={fuel}, {yields} /"]
+    formula, heat_of_combustion = DEFINED_FUELS[case.fuel]
+    return [
+        f"&SPEC ID={fuel}, FORMULA={format_value(formula)} /",
+        f"&REAC FUEL={fuel}, HEAT_OF_COMBUSTION={_number(heat_of_combustion)}, "
+        f"{yields} /",
+    ]
 
 
 def _burner_surface(hrrpua: float, growth_time: float | None) -> str:
