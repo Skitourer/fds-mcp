@@ -3,7 +3,8 @@
 Usage: ``python fake_fds.py [-n N] input.fds``. It writes ``CHID.out`` in the formats
 parsed by fds_mcp.outfile, 0.1 s of simulated time per step, and honours ``CHID.stop``.
 ``FAKE_FDS_MODE``: ``complete`` (default), ``error`` (input error on standard error,
-exit code 0 and no CHID.out, like FDS 6.11.2) or ``crash`` (exit code 3 mid-run).
+exit code 0 and no CHID.out, like FDS 6.11.2), ``crash`` (exit code 3 mid-run) or
+``missing_library`` (the Linux loader message and exit code 127, before any output).
 ``FAKE_FDS_STEP_S``: wall-clock seconds per step (default 0.01).
 """
 
@@ -29,6 +30,13 @@ def main(arguments: list[str]) -> int:
     end_match = re.search(r"T_END\s*=\s*([0-9.]+)", text)
     t_end = float(end_match.group(1)) if end_match else 1.0
     mode = os.environ.get("FAKE_FDS_MODE", "complete")
+    if mode == "missing_library":
+        print(
+            "fds: error while loading shared libraries: libmpi.so.12: cannot open "
+            "shared object file: No such file or directory",
+            file=sys.stderr,
+        )
+        return 127
     if mode == "error":
         print("ERROR(812): VENT 1 SURF_ID NOPE not found.", file=sys.stderr)
         print("ERROR: FDS was improperly set-up - FDS stopped", file=sys.stderr)

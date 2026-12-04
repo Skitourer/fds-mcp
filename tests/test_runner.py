@@ -21,6 +21,7 @@ from fds_mcp.runner import (
     check_processes,
     combine_state,
     log_errors,
+    start_failure,
 )
 
 FAKE_FDS = (sys.executable, str(Path(__file__).parent / "fake_fds.py"))
@@ -242,6 +243,48 @@ def test_crash_is_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         time.sleep(0.05)
     status = manager.status(case)[1]
     assert status.state == "failed" and status.exit_code == 3
+
+
+LINUX_LOADER_LOG = (
+    "fds: error while loading shared libraries: libmpi.so.12: cannot open shared "
+    "object file: No such file or directory\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "log", "expected"),
+    [
+        (3221225781, "", "a DLL (Windows status 0xC0000135) is missing"),
+        (-1073741515, "", "a DLL (Windows status 0xC0000135) is missing"),
+        (127, LINUX_LOADER_LOG, "libmpi.so.12 is missing"),
+        (None, LINUX_LOADER_LOG, "libmpi.so.12 is missing"),
+    ],
+)
+def test_start_failure_names_the_missing_library(
+    exit_code: int | None, log: str, expected: str
+) -> None:
+    message = start_failure(exit_code, log)
+    assert message is not None
+    assert message.startswith(f"FDS could not start: {expected}")
+    assert "fdsinit" in message
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "log"), [(None, ""), (0, ""), (3, "ERROR(812): x"), (127, "")]
+)
+def test_start_failure_ignores_other_ends(exit_code: int | None, log: str) -> None:
+    assert start_failure(exit_code, log) is None
+
+
+def test_missing_library_is_explained(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_MODE", "missing_library")
+    case = _case(tmp_path)
+    manager = _manager(tmp_path)
+    manager.start(case)
+    status = _wait(manager, case, until="failed")
+    assert status.errors[0].startswith("FDS could not start: libmpi.so.12 is missing")
 
 
 def test_mpi_run_goes_through_mpiexec(tmp_path: Path) -> None:

@@ -23,7 +23,7 @@ from mcp.types import CallToolResult
 from fds_mcp.config import Settings
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
-from fds_mcp.runner import JobManager
+from fds_mcp.runner import JobManager, start_failure
 from fds_mcp.server import build_server
 from fds_mcp.slices import list_slices, read_slice
 from fds_mcp.validation import validate_file
@@ -36,9 +36,9 @@ TINY_CASE = DATA_DIR / "fds_runs" / "tiny.fds"
 RUN_TIMEOUT_S = 300
 
 
-@pytest.fixture
-def fds_executable() -> str:
-    """Path of the FDS executable, or skip the test."""
+@pytest.fixture(scope="session")
+def fds_executable(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """Path of an FDS executable that starts, or skip the test."""
     executable = os.environ.get("FDS_EXECUTABLE") or shutil.which("fds")
     if not executable:
         message = "FDS not installed: set FDS_EXECUTABLE or put fds on the PATH"
@@ -47,6 +47,22 @@ def fds_executable() -> str:
         if os.environ.get("FDS_REQUIRED"):
             pytest.fail(message)
         pytest.skip(message)
+    # Without an input file FDS prints its version and exits with code 0; an FDS
+    # that cannot load its libraries would otherwise make each test wait for time
+    # steps until RUN_TIMEOUT_S.
+    probe = subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        [executable],
+        cwd=tmp_path_factory.mktemp("probe"),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=60,
+        check=False,
+    )
+    if probe.returncode != 0:
+        reason = start_failure(probe.returncode, probe.stdout + probe.stderr)
+        pytest.fail(reason or f"{executable} exited with code {probe.returncode}")
     return executable
 
 
@@ -104,6 +120,7 @@ def test_stop_file_ends_a_running_simulation(
     try:
         deadline = time.monotonic() + RUN_TIMEOUT_S
         while not (out_file.exists() and parse_out_file(out_file).time_step):
+            assert process.poll() is None, f"FDS exited with code {process.returncode}"
             assert time.monotonic() < deadline, "FDS did not start time stepping"
             time.sleep(0.2)
         assert parse_out_file(out_file).state == "running"

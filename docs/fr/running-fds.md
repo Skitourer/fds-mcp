@@ -16,7 +16,8 @@ Le programme est fixé par le serveur, jamais par le client :
 
 Sous Windows, lancer le serveur depuis un terminal où `fds` fonctionne (l'invite de
 commandes FDS, ou après `fdsinit`) pour que FDS et Intel MPI trouvent leurs
-bibliothèques.
+bibliothèques. Sinon FDS s'arrête aussitôt et `fds_get_status` indique `failed`, avec la
+bibliothèque manquante dans `errors`.
 
 ## Avant le lancement
 
