@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.11.0...v0.12.0) (2026-12-04)
+
+
+### Features
+
+* queue runs beyond FDS_MCP_MAX_JOBS ([#54](https://github.com/Skitourer/fds-mcp-server/issues/54)) ([b0d608c](https://github.com/Skitourer/fds-mcp-server/commit/b0d608c21e505ddebdbc32f64c7afe8caacfe5e7))
+
 ## [0.11.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.10.0...v0.11.0) (2026-12-04)
 
 
