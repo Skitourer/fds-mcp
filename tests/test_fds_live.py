@@ -342,7 +342,7 @@ def test_built_case_runs_and_burns_as_prescribed(
                 "record_id": "BURNER",
             }
         ],
-        refine_mesh=0.5,
+        cell_size_factor=2,
     )
     assert variant["cells_after"] == variant["cells_before"] // 8
     _tool(server, "fds_run_simulation", path="built_coarse.fds")

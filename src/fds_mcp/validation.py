@@ -495,6 +495,13 @@ def check_resolution(records: list[NamelistRecord], domain: Domain) -> list[Issu
             f"({fire.hrrpua:g} kW/m2 x {fire.area:.4g} m2), D* = {d_star:.3f} m, "
             f"dx = {cell:.4g} m, D*/dx = {ratio:.1f} ({resolution_category(ratio)})"
         )
+        if ratio < 4:
+            # D*/dx = 4 is the lower end of the range validated by NIST (FDS User
+            # Guide, "Mesh Resolution"); 10 is the usual design aim.
+            message += (
+                f"; mesh too coarse for this fire: use cells of at most "
+                f"{d_star / 4:.3g} m (D*/dx = 4), {d_star / 10:.3g} m for D*/dx = 10"
+            )
         if fire.notes:
             message += ". " + " ".join(fire.notes)
         issues.append(Issue(level, "resolution", message, fire.surf_line, "SURF"))
