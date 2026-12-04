@@ -190,6 +190,10 @@ def test_run_completes_and_is_followed(
     assert job.command == [*FAKE_FDS, "run.fds"]
     status = _wait(manager, case)
     assert status.state == "completed", status
+    # FDS writes its final message before it exits: CHID.out can say "completed"
+    # while the process is still closing.
+    job.process.wait(timeout=WAIT_S)
+    status = manager.status(case)[1]
     assert status.tracked and status.exit_code == 0
     assert status.out is not None and status.out.openmp_threads == 2
     assert status.out.progress == 1.0
