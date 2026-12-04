@@ -59,7 +59,7 @@ async def _unauthorized(send: Send) -> None:
             "status": 401,
             "headers": [
                 (b"content-type", b"application/json"),
-                (b"www-authenticate", b'Bearer realm="fds-mcp"'),
+                (b"www-authenticate", b'Bearer realm="fds-mcp-server"'),
             ],
         }
     )

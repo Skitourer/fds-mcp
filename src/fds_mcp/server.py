@@ -54,7 +54,7 @@ def package_version() -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Command-line options."""
     parser = argparse.ArgumentParser(
-        prog="fds-mcp",
+        prog="fds-mcp-server",
         description="MCP server for Fire Dynamics Simulator (FDS). Default transport: stdio.",
     )
     parser.add_argument(
@@ -100,19 +100,19 @@ def main(argv: list[str] | None = None) -> None:
         settings = execution_settings(resolve_workspace(args))
         token = check_token(os.environ.get(TOKEN_ENV)) if args.http else ""
     except ValueError as error:
-        sys.exit(f"fds-mcp: {error}")
+        sys.exit(f"fds-mcp-server: {error}")
     server = build_server(settings)
     if not args.http:
         server.run("stdio")
         return
     # stderr only: stdout belongs to the protocol in stdio mode, keep the habit.
     print(
-        f"fds-mcp: http://{args.host}:{args.port}/mcp, workspace {settings.workspace}",
+        f"fds-mcp-server: http://{args.host}:{args.port}/mcp, workspace {settings.workspace}",
         file=sys.stderr,
     )
     if args.host not in LOCAL_HOSTS:
         print(
-            "fds-mcp: warning: listening beyond this machine; use HTTPS (reverse proxy) on a network.",
+            "fds-mcp-server: warning: listening beyond this machine; use HTTPS (reverse proxy) on a network.",
             file=sys.stderr,
         )
     run_http(

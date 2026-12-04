@@ -65,7 +65,7 @@ def test_main_starts_the_selected_transport(
 def test_version_option(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         parse_args(["--version"])
-    assert capsys.readouterr().out.startswith("fds-mcp ")
+    assert capsys.readouterr().out.startswith("fds-mcp-server ")
 
 
 def test_execution_settings_from_environment(
