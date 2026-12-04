@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.9.0...v0.10.0) (2026-12-04)
+
+
+### Features
+
+* read a slice at a point over time ([#48](https://github.com/Skitourer/fds-mcp-server/issues/48)) ([05f2600](https://github.com/Skitourer/fds-mcp-server/commit/05f2600882eb9cf65a0a9308e7bea5e52b6cd4a6))
+
 ## [0.9.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.8.0...v0.9.0) (2026-12-04)
 
 
