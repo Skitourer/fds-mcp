@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.10.0...v0.11.0) (2026-12-04)
+
+
+### Features
+
+* compare the obtained HRR with the prescribed one ([#51](https://github.com/Skitourer/fds-mcp-server/issues/51)) ([d2fd40f](https://github.com/Skitourer/fds-mcp-server/commit/d2fd40fe7d14aaa0796c8afaa5e24bd982f1f973))
+
 ## [0.10.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.9.0...v0.10.0) (2026-12-04)
 
 
