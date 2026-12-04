@@ -5,7 +5,9 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 
 from ..config import Settings
+from ..runner import JobManager
 from .comparison import register_comparison_tools
+from .files import register_file_tools
 from .guide import register_guide
 from .inputs import register_input_tools
 from .paths import PathPolicy
@@ -17,9 +19,16 @@ from .slices import register_slice_tools
 def register_tools(mcp: MCPServer, settings: Settings) -> None:
     """Register every tool (and the guide resources) on the server."""
     paths = PathPolicy(settings)
+    manager = JobManager(
+        settings.fds_command,
+        settings.mpiexec_command,
+        settings.max_jobs,
+        settings.workspace,
+    )
     register_input_tools(mcp, paths)
+    register_file_tools(mcp, paths, manager)
     register_result_tools(mcp, paths)
     register_comparison_tools(mcp, paths)
     register_slice_tools(mcp, paths)
-    register_simulation_tools(mcp, paths)
+    register_simulation_tools(mcp, paths, manager)
     register_guide(mcp)

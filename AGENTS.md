@@ -310,7 +310,8 @@ src/fds_mcp/
   steps.py       speed and remaining time from CHID_steps.csv (fds_get_status)
   runner.py      launch checks (pure) and JobManager (FDS processes, queue, CHID.log,
                  CHID.stop)
-  inputedit.py   set/remove one parameter of an input file (restart, T_END)
+  inputedit.py   set/remove one parameter of an input file (restart, fds_edit_input)
+  files.py       list a folder, read and write .fds files (clients without files)
   guide.py       fds_get_guide topics (data/guide/*.md)
   config.py      Settings (workspace)
   http.py        streamable HTTP app behind the bearer-token middleware

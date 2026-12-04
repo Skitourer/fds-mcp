@@ -31,8 +31,13 @@ Clients connect to `http://<host>:<port>/mcp` with `Authorization: Bearer <token
   (`&DUMP RESULTS_DIR`, passed unquoted to `mkdir -p` by FDS), read files outside the
   workspace (`&CATF`), or file names with shell characters; FDS does not receive
   `FDS_MCP_TOKEN`.
+- The only files tools write are `.fds` input files (`fds_write_input`,
+  `fds_edit_input`, and `fds_run_simulation` for `restart`/`t_end`) and their
+  `NAME.fds.bak`, inside the workspace, at most 1 MB each; a file being run or queued
+  is not changed; a link planted as the backup name is replaced, not followed.
 - The server listens on `127.0.0.1` by default, with the MCP SDK's DNS-rebinding
   protection; to expose it on a network, put it behind an HTTPS reverse proxy.
 
 Design: [ADR 0003](adr/0003-client-neutral-tools-and-http.md),
-[ADR 0007](adr/0007-running-fds-from-the-server.md).
+[ADR 0007](adr/0007-running-fds-from-the-server.md),
+[ADR 0015](adr/0015-tools-write-input-files.md).

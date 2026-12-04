@@ -33,9 +33,15 @@ Les clients se connectent à `http://<hôte>:<port>/mcp` avec
   `mkdir -p` par FDS), lire des fichiers hors du dossier de travail (`&CATF`), ou les
   noms de fichier contenant des caractères spéciaux du shell ; FDS ne reçoit pas
   `FDS_MCP_TOKEN`.
+- Les seuls fichiers que les outils écrivent sont les fichiers d'entrée `.fds`
+  (`fds_write_input`, `fds_edit_input`, et `fds_run_simulation` pour
+  `restart`/`t_end`) et leur `NOM.fds.bak`, dans le dossier de travail, 1 Mo au plus
+  chacun ; un fichier en cours de calcul ou en file d'attente n'est pas modifié ; un
+  lien placé sous le nom de la sauvegarde est remplacé, pas suivi.
 - Le serveur écoute sur `127.0.0.1` par défaut, avec la protection contre le DNS
   rebinding du SDK MCP ; pour l'exposer sur un réseau, le placer derrière un reverse
   proxy HTTPS.
 
 Conception : [ADR 0003](adr/0003-client-neutral-tools-and-http.md),
-[ADR 0007](adr/0007-running-fds-from-the-server.md).
+[ADR 0007](adr/0007-running-fds-from-the-server.md),
+[ADR 0015](adr/0015-tools-write-input-files.md).

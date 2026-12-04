@@ -14,6 +14,14 @@ Usual order: `fds_validate_input` → `fds_summarize_input` → `fds_run_simulat
 |---|---|
 | `fds_validate_input(path, min_level)` | Checks an `.fds` file: unknown groups/parameters (reference extracted from the FDS 6.11.2 source), `&HEAD`, `&TIME`/`T_END`, `&MESH`, OBST/VENT/DEVC inside the meshes (`MULT` expanded), undefined `SURF_ID`/`MATL_ID`/`PROP_ID`/`CTRL_ID`/`DEVC_ID`/`PART_ID`/`RAMP` references, duplicate IDs, D*/dx of each fire, cells unevenly spread across MPI processes (`MESH`/`MPI_PROCESS`). Issues have a level (`error`, `warning`, `info`), a code and a line; `min_level` filters them. |
 | `fds_summarize_input(path)` | Meshes, cells, cell sizes, duration, fires (HRRPUA × area → HRR), devices by `QUANTITY`, requested outputs. |
+| `fds_list_files(directory)` | Subfolders, `.fds` files and cases with outputs (by CHID: `out`, `smv`, `hrr`, `devc`) of one workspace folder, bounded. |
+| `fds_read_input(path, start_line, max_lines)` | Text of an `.fds` file, at most 500 lines at a time, with the next line to read. |
+| `fds_write_input(path, content, overwrite)` | Creates or replaces an `.fds` file (missing folders created, previous version kept as `NAME.fds.bak`), then returns its validation; written even with errors so it can be fixed. |
+| `fds_edit_input(path, group, parameter, value, record_id, line)` | Sets (number, true/false, string, list of numbers) or removes one parameter of one record, chosen by ID, by line or as the only record of its group; the rest of the text is kept; returns the validation. |
+
+Clients without access to the server's files (web chats) create and change cases with
+the last four tools ([ADR 0015](adr/0015-tools-write-input-files.md)). A file being run
+or queued cannot be written or edited.
 
 Example `fds_validate_input` summary:
 
