@@ -197,22 +197,6 @@ def test_guide_tool_and_resources(call: Call, server: FastMCP) -> None:
     assert "CHID_hrr.csv" in str(contents[0].content)
 
 
-@pytest.mark.parametrize(
-    ("tool", "arguments"),
-    [
-        ("fds_run_simulation", {"path": "case.fds"}),
-        ("fds_get_status", {"job_id": "job-1"}),
-        ("fds_stop_simulation", {"job_id": "job-1"}),
-    ],
-)
-def test_simulation_placeholders(
-    call: Call, tool: str, arguments: dict[str, object]
-) -> None:
-    result = call(tool, **arguments)
-    assert result["available"] is False
-    assert "FDS is not installed" in result["message"]
-
-
 def test_workspace_confines_paths(tmp_path: Path) -> None:
     workspace = tmp_path / "work"
     (workspace / "cases").mkdir(parents=True)

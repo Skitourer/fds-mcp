@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from fds_mcp import server as server_module
+from fds_mcp.config import Settings, execution_settings
 from fds_mcp.server import main, parse_args, resolve_workspace
 
 
@@ -65,3 +66,28 @@ def test_version_option(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         parse_args(["--version"])
     assert capsys.readouterr().out.startswith("fds-mcp ")
+
+
+def test_execution_settings_from_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("FDS_EXECUTABLE", "C:/Program Files/fds/fds.exe")
+    monkeypatch.setenv("FDS_MPIEXEC", "mpiexec")
+    monkeypatch.setenv("FDS_MCP_MAX_JOBS", "3")
+    settings = execution_settings(tmp_path)
+    assert settings.fds_command == ("C:/Program Files/fds/fds.exe",)
+    assert settings.mpiexec_command == ("mpiexec",)
+    assert settings.max_jobs == 3
+    monkeypatch.delenv("FDS_EXECUTABLE")
+    monkeypatch.delenv("FDS_MPIEXEC")
+    monkeypatch.delenv("FDS_MCP_MAX_JOBS")
+    assert execution_settings(None) == Settings()
+
+
+@pytest.mark.parametrize("value", ["two", "0"])
+def test_invalid_max_jobs_stops_the_server(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("FDS_MCP_MAX_JOBS", value)
+    with pytest.raises(SystemExit, match="FDS_MCP_MAX_JOBS"):
+        main([])

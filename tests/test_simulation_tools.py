@@ -1,0 +1,153 @@
+"""fds_run_simulation, fds_get_status and fds_stop_simulation through FastMCP."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+
+from fds_mcp.config import Settings
+from fds_mcp.server import build_server
+
+from .test_runner import CASE, FAKE_FDS, WAIT_S
+
+
+def _server(workspace: Path) -> FastMCP:
+    return build_server(Settings(workspace=workspace, fds_command=FAKE_FDS))
+
+
+def _call(server: FastMCP, tool: str, **arguments: object) -> dict[str, Any]:
+    result = asyncio.run(server.call_tool(tool, arguments))
+    assert isinstance(result, tuple)
+    return result[1]  # type: ignore[return-value]
+
+
+def _wait(server: FastMCP, job_id: str) -> dict[str, Any]:
+    deadline = time.monotonic() + WAIT_S
+    while (status := _call(server, "fds_get_status", job_id=job_id))[
+        "state"
+    ] == "running":
+        assert time.monotonic() < deadline, status
+        time.sleep(0.05)
+    return status
+
+
+def test_run_then_status_then_results(tmp_path: Path) -> None:
+    (tmp_path / "cases").mkdir()
+    (tmp_path / "cases" / "run.fds").write_text(CASE, encoding="utf-8")
+    server = _server(tmp_path)
+    started = _call(server, "fds_run_simulation", path="cases/run.fds")
+    assert started["job_id"] == "cases/run.fds"
+    assert started["state"] == "started"
+    assert started["log"] == "cases/run.log"
+    assert started["command"][-1] == "run.fds"
+    status = _wait(server, started["job_id"])
+    assert status["state"] == "completed"
+    assert status["progress"] == 1.0
+    assert status["tracked"] is True
+    assert "fds_read_results" in status["message"]
+    stop = _call(server, "fds_stop_simulation", job_id="cases/run.fds")
+    assert stop["stop_requested"] is False
+    assert not (tmp_path / "cases" / "run.stop").exists()
+
+
+def test_stop_through_the_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.05")
+    (tmp_path / "run.fds").write_text(CASE.replace("T_END=1.", "T_END=600."))
+    server = _server(tmp_path)
+    _call(server, "fds_run_simulation", path="run.fds")
+    deadline = time.monotonic() + WAIT_S
+    while _call(server, "fds_get_status", job_id="run.fds")["time_step"] is None:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    stop = _call(server, "fds_stop_simulation", job_id="run.fds")
+    assert stop["stop_requested"] is True
+    assert _wait(server, "run.fds")["state"] == "stopped by user"
+
+
+def test_untracked_run_and_not_started(tmp_path: Path) -> None:
+    (tmp_path / "run.fds").write_text(CASE, encoding="utf-8")
+    server = _server(tmp_path)
+    assert _call(server, "fds_get_status", job_id="run.fds")["state"] == "not started"
+    (tmp_path / "run.out").write_text(
+        " Simulation End Time (s)          1.0\n"
+        " Time Step:     1, Simulation Time:     0.10 s, Step Size: 0.100E+00 s\n",
+        encoding="utf-8",
+    )
+    status = _call(server, "fds_get_status", job_id="run.fds")
+    assert status["state"] == "running" and status["tracked"] is False
+    assert "not started by this server" in status["note"]
+
+
+def test_failed_run_reports_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_MODE", "error")
+    (tmp_path / "run.fds").write_text(CASE, encoding="utf-8")
+    server = _server(tmp_path)
+    _call(server, "fds_run_simulation", path="run.fds")
+    deadline = time.monotonic() + WAIT_S
+    while (status := _call(server, "fds_get_status", job_id="run.fds"))[
+        "state"
+    ] != "failed":
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    assert status["errors"][0].startswith("ERROR(812)")
+    assert status["log"] == "run.log"
+
+
+@pytest.mark.parametrize(
+    ("text", "arguments", "message"),
+    [
+        (
+            CASE + "&OBST XB=0,1,0,1,0,1, SURF_ID='NOPE' /\n",
+            {},
+            "Fix these errors",
+        ),
+        (CASE, {"mpi_processes": 2}, "one mesh per process"),
+        (CASE + "&DUMP RESULTS_DIR='x;id' /\n", {}, "RESULTS_DIR"),
+    ],
+)
+def test_refused_runs(
+    tmp_path: Path, text: str, arguments: dict[str, object], message: str
+) -> None:
+    (tmp_path / "run.fds").write_text(text, encoding="utf-8")
+    with pytest.raises(ToolError, match=message):
+        _call(_server(tmp_path), "fds_run_simulation", path="run.fds", **arguments)
+
+
+def test_program_that_cannot_start(tmp_path: Path) -> None:
+    (tmp_path / "run.fds").write_text(CASE, encoding="utf-8")
+    server = build_server(
+        Settings(workspace=tmp_path, fds_command=(str(tmp_path / "missing-fds"),))
+    )
+    with pytest.raises(ToolError, match="could not be started"):
+        _call(server, "fds_run_simulation", path="run.fds")
+
+
+def test_job_outside_the_workspace_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "work").mkdir()
+    (tmp_path / "run.fds").write_text(CASE, encoding="utf-8")
+    server = _server(tmp_path / "work")
+    for tool, argument in (
+        ("fds_run_simulation", {"path": "../run.fds"}),
+        ("fds_get_status", {"job_id": "../run.fds"}),
+        ("fds_stop_simulation", {"job_id": "../run.fds"}),
+    ):
+        with pytest.raises(ToolError, match="outside the allowed workspace"):
+            _call(server, tool, **argument)
+
+
+def test_unreadable_input_in_status(tmp_path: Path) -> None:
+    (tmp_path / "run.fds").write_text("&HEAD CHID='a b' /\n", encoding="utf-8")
+    server = _server(tmp_path)
+    for tool in ("fds_get_status", "fds_stop_simulation"):
+        with pytest.raises(ToolError, match="simple CHID"):
+            _call(server, tool, job_id="run.fds")

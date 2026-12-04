@@ -6,9 +6,11 @@ Typical sequence for an FDS input file (`.fds`):
    something), review `warning`s, read `info`s (mesh resolution D*/dx).
 2. `fds_summarize_input` — check meshes, cell count, duration, fires and requested
    outputs against the intent of the study.
-3. Run FDS (`fds_run_simulation`, then `fds_get_status` until it ends;
-   `fds_stop_simulation` to stop cleanly). These three tools are not available yet:
-   run FDS outside this server for now.
+3. `fds_run_simulation` — starts FDS in the background (the file is validated
+   first); then `fds_get_status` every few minutes until `state` is no longer
+   `running`; `fds_stop_simulation` stops cleanly. Runs started outside the server can
+   be followed with `fds_get_status` too. Use `mpi_processes` only with several
+   meshes (one process per mesh, or `MPI_PROCESS` on every `MESH`).
 4. `fds_read_results` — heat release rate (`CHID_hrr.csv`) and device time series
    (`CHID_devc.csv`); ask for one column over a time window for details.
 5. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,

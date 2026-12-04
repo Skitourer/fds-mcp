@@ -6,11 +6,11 @@
 [Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). Any MCP
 client — Claude, GitHub Copilot in VS Code, Cursor, Gemini CLI, ChatGPT, local models —
 can **check an `.fds` file before spending hours of CPU on it**, **summarise the case**,
-**read the results** (`_hrr.csv`, `_devc.csv`) and get **FDS modelling help**. Intended
+**run FDS and follow the run**, **read the results** (`_hrr.csv`, `_devc.csv`, slices)
+and get **FDS modelling help**. Intended
 for fire safety engineers and researchers who use FDS.
 
-> Status: alpha. Running FDS from the server (`fds_run_simulation`, `fds_get_status`,
-> `fds_stop_simulation`) is not available yet: these tools answer "not available".
+> Status: alpha.
 
 ## Tools
 
@@ -24,7 +24,9 @@ Everything is exposed as tools (no client needs resources or prompts); names sta
 | `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Without `slice_number`: the structured slices (`&SLCF`) of the case, numbered, with quantity, unit and plane (`y = 0.4 m`). With a number: minimum, maximum and mean of that plane over every mesh at each output time (bounded), overall extremes with time and location. Reads `CHID.smv` and `CHID_*.sf` directly. |
 | `fds_get_guide(topic)` | `topic` = `workflow`, `mesh_resolution` (D*/dx, cell size table), `best_practices`, `common_errors`, `outputs`. Also published as resources `fds://guide/{topic}` for clients that use them. |
-| `fds_run_simulation`, `fds_get_status`, `fds_stop_simulation` | Documented placeholders ("not available: FDS is not installed"). The `CHID.out` parser for `fds_get_status` is written and tested. |
+| `fds_run_simulation(path, mpi_processes, openmp_threads)` | Validates the file (refused if it has errors), then starts FDS in the background in the file's folder and returns a `job_id` (the input path). The program is the one configured on the server (`FDS_EXECUTABLE`, `FDS_MPIEXEC`); process counts are checked against the meshes (`MPI_PROCESS`) and CPUs; at most `FDS_MCP_MAX_JOBS` runs at once. Console output goes to `CHID.log`. |
+| `fds_get_status(job_id)` | `running`, `completed`, `stopped by user`, `failed` or `not started`; simulated time, progress, time step, CFL, `ERROR`/`WARNING` lines from `CHID.out` and `CHID.log`. Also follows runs started outside the server. |
+| `fds_stop_simulation(job_id)` | Creates `CHID.stop`: FDS ends cleanly at the next time step and writes a restart file. |
 
 Example `fds_validate_input` summary:
 
@@ -47,6 +49,13 @@ unrelated project); the package installs both commands `fds-mcp-server` and `fds
 
 Options: `--workspace DIR` (only files inside `DIR` are accessible; also
 `FDS_MCP_WORKSPACE`), `--http`, `--host`, `--port` (see [HTTP transport](#http-transport)).
+
+Running FDS (environment variables of the server, see [.env.example](.env.example)):
+`FDS_EXECUTABLE` (default `fds` on the PATH), `FDS_MPIEXEC` (default `mpiexec`, used
+when `mpi_processes > 1`), `FDS_MCP_MAX_JOBS` (default 1). On Windows, start the server
+from a shell where `fds` works (e.g. the FDS command prompt, or after `fdsinit`). Runs
+keep going when the client closes the server; `fds_get_status` picks them up again
+from `CHID.out` and `CHID.log`.
 
 ## Client configuration
 
@@ -147,8 +156,11 @@ Security model:
   compared in constant time); the server refuses to start without it;
 - every path must resolve inside the workspace (default: the current folder); `..` and
   symbolic links pointing outside are refused; responses show paths relative to it;
-- no tool runs a command chosen by the client (the future `fds_run_simulation` will only
-  start the FDS executable configured on the server);
+- no tool runs a command chosen by the client: `fds_run_simulation` only starts the
+  FDS (and `mpiexec`) programs configured on the server, without a shell, on a `.fds`
+  file of the workspace; it refuses inputs that would make FDS run shell text
+  (`&DUMP RESULTS_DIR`) or read files outside the workspace (`&CATF`)
+  ([ADR 0007](docs/adr/0007-running-fds-from-the-server.md));
 - the server listens on `127.0.0.1` by default, with FastMCP's DNS-rebinding
   protection; to expose it on a network, put it behind an HTTPS reverse proxy.
 
@@ -192,10 +204,7 @@ uv run poe check     # ruff, format, pyright strict, pytest + coverage (same as 
 
 ## Roadmap
 
-1. Install FDS on the Windows PC, run a real test case.
-2. Implement `fds_run_simulation` (asynchronous process, `job_id`, optional `mpiexec`,
-   executable from `FDS_EXECUTABLE` or the `PATH`), `fds_get_status` (reads `CHID.out`)
-   and `fds_stop_simulation` (`CHID.stop`), and validate them on real outputs.
+1. Run a real case with the execution tools on Windows (FDS with Intel MPI).
 
 ## Licence
 

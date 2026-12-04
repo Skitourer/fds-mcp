@@ -18,6 +18,8 @@ htmlcov/
 *.prt5
 *.restart
 *.stop
+# Console output of runs started by fds_run_simulation
+*.log
 # Real FDS slice outputs used by the tests
 !tests/data/slices/*.smv
 !tests/data/slices/*.sf
