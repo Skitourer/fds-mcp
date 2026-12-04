@@ -64,7 +64,9 @@ def test_enum_parameters_in_schemas(server: MCPServer) -> None:
     tools = _tools(server)
     schema = json.dumps(tools["fds_validate_input"].input_schema)
     assert '"enum": ["error", "warning", "info"]' in schema
-    assert '"all", "hrr", "devc"' in json.dumps(tools["fds_read_results"].input_schema)
+    results_schema = json.dumps(tools["fds_read_results"].input_schema)
+    assert '"all", "hrr", "devc"' in results_schema
+    assert '"above", "below"' in results_schema
     assert '"mesh_resolution"' in json.dumps(tools["fds_get_guide"].input_schema)
 
 
@@ -154,6 +156,35 @@ def test_read_results(call: Call) -> None:
         max_points=0,
     )
     assert len(series["series"]["points"]) <= 3
+
+
+def test_read_results_threshold_crossings(call: Call) -> None:
+    every = call(
+        "fds_read_results",
+        directory=str(RESULTS_DIR),
+        chid="FM_15cm_Burner_C3H8_2cm",
+        file="devc",
+        threshold=0.15,
+        crossing="below",
+    )
+    crossings = every["crossings"]
+    assert crossings["crossing"] == "below"
+    assert [column["name"] for column in crossings["columns"]] == ["XO2"]
+    one = call(
+        "fds_read_results",
+        directory=str(RESULTS_DIR),
+        chid="FM_15cm_Burner_C3H8_2cm",
+        column="HRR",
+        threshold=5.0,
+    )
+    assert one["series"]["threshold"]["first_crossing_s"] is not None
+    with pytest.raises(ToolError, match="finite number"):
+        call(
+            "fds_read_results",
+            directory=str(RESULTS_DIR),
+            chid="FM_15cm_Burner_C3H8_2cm",
+            threshold=float("nan"),
+        )
 
 
 def test_read_results_errors(call: Call, tmp_path: Path) -> None:

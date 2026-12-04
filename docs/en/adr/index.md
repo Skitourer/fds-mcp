@@ -11,3 +11,4 @@ Architecture decision records: context, decision, consequences and rejected alte
 - [ADR 0007 – Running FDS from the server](0007-running-fds-from-the-server.md)
 - [ADR 0008 – `MCPServer` on the `mcp` SDK 2.x](0008-mcp-2x-mcpserver.md)
 - [ADR 0009 – Documentation site with Zensical, one build per language](0009-zensical-one-build-per-language.md)
+- [ADR 0010 – Threshold crossings in `fds_read_results`](0010-threshold-crossings-in-read-results.md)
