@@ -1,40 +1,49 @@
-"""Simulation control tools: placeholders until FDS runs next to the server.
+"""Simulation control tools: fds_run_simulation, fds_get_status, fds_stop_simulation.
 
-Planned design (see README, "Roadmap"):
-
-* ``fds_run_simulation`` starts the configured FDS executable (``FDS_EXECUTABLE`` or
-  ``fds`` on the PATH; optionally through ``mpiexec``) on a .fds file of the workspace,
-  asynchronously, and returns a ``job_id``. No other command can be run: the
-  executable is fixed by the server configuration, never by the client.
-* ``fds_get_status`` parses ``CHID.out`` with :mod:`fds_mcp.outfile` (simulated time,
-  step size, progress, errors) and checks whether the process is alive.
-* ``fds_stop_simulation`` creates ``CHID.stop``, which makes FDS stop gracefully
-  (FDS User Guide, "Stopping and Restarting Calculations").
+The program that runs is fixed by the server settings (FDS_EXECUTABLE, FDS_MPIEXEC);
+clients only choose a .fds file of the workspace and process counts.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from ..parser import FDSParseError
+from ..runner import LOG_SUFFIX, Case, JobManager, LaunchError, RunStatus
+from ..validation import validate_file
 from .common import tool
+from .paths import PathPolicy
 
-NOT_AVAILABLE = (
-    "Not available: FDS is not installed next to this server yet. Run FDS outside "
-    "the server, then use fds_read_results on its outputs."
-)
+MAX_LISTED_ERRORS = 5
+NEXT_STEP = {
+    "running": "Call fds_get_status again later; fds_stop_simulation ends the run "
+    "cleanly.",
+    "completed": "Read the outputs with fds_read_results and fds_read_slice.",
+    "stopped by user": "Outputs up to the stop time can be read with fds_read_results "
+    "and fds_read_slice.",
+    "failed": "Fix the errors (see `errors` and the log), check the file with "
+    "fds_validate_input, then run it again.",
+    "not started": "No run found for this file: start one with fds_run_simulation.",
+}
 
 
-def _not_available(action: str) -> dict[str, object]:
-    return {"available": False, "action": action, "message": NOT_AVAILABLE}
-
-
-def register_simulation_tools(mcp: FastMCP) -> None:
+def register_simulation_tools(mcp: FastMCP, paths: PathPolicy) -> None:
     """Register fds_run_simulation, fds_get_status and fds_stop_simulation."""
+    settings = paths.settings
+    manager = JobManager(
+        settings.fds_command,
+        settings.mpiexec_command,
+        settings.max_jobs,
+        settings.workspace,
+    )
 
     @tool(
         mcp,
-        title="Run an FDS simulation (not available yet)",
+        title="Run an FDS simulation",
         annotations=ToolAnnotations(
             readOnlyHint=False, destructiveHint=False, openWorldHint=False
         ),
@@ -42,54 +51,158 @@ def register_simulation_tools(mcp: FastMCP) -> None:
     def fds_run_simulation(
         path: str, mpi_processes: int = 1, openmp_threads: int = 1
     ) -> dict[str, object]:
-        """Start FDS on an input file in the background (not available yet).
+        """Start FDS on an input file in the background and return at once.
 
-        Planned: validate the file, start FDS in the file's folder, return a
-        `job_id` at once; follow it with fds_get_status.
+        The file is validated first and refused if it has errors. FDS runs in the
+        file's folder (outputs are written there, overwriting those of an earlier
+        run of the same CHID) with the FDS program configured on the server. The
+        run goes on if the client disconnects.
 
         Args:
             path: .fds file, absolute or relative to the server workspace.
-            mpi_processes: MPI processes, at most one per mesh.
+            mpi_processes: MPI processes (1 = no MPI); at most one per mesh, and
+                MPI_PROCESS must be set on every MESH if there are more meshes.
             openmp_threads: OpenMP threads per MPI process.
 
         Returns:
-            For now `available` is false and `message` explains what to do.
+            `job_id` (the input path, to pass to fds_get_status and
+            fds_stop_simulation), `chid`, `state` "started", `pid`, `log` (FDS
+            console output) and `notes`. Then call fds_get_status every few
+            minutes until `state` is no longer "running".
         """
-        return _not_available("fds_run_simulation")
+        source = paths.input_file(path)
+        report = validate_file(source, "error")
+        if not report["valid"]:
+            raise ToolError(
+                f"{report['summary']}\nFix these errors (fds_validate_input lists "
+                "them), then call fds_run_simulation again."
+            )
+        try:
+            job, notes = manager.start(source, mpi_processes, openmp_threads)
+        except LaunchError as error:
+            raise ToolError(str(error)) from error
+        except OSError as error:
+            raise ToolError(
+                f"FDS could not be started ({error.strerror or error}): check "
+                "FDS_EXECUTABLE and FDS_MPIEXEC on the server."
+            ) from error
+        return {
+            "job_id": paths.display(source),
+            "chid": job.case.chid,
+            "state": "started",
+            "pid": job.process.pid,
+            "command": [Path(part).name for part in job.command],
+            "mpi_processes": job.mpi_processes,
+            "openmp_threads": job.openmp_threads,
+            "directory": paths.display(job.case.directory),
+            "log": paths.display(job.case.output(LOG_SUFFIX)),
+            "notes": notes,
+            "message": "Started. Call fds_get_status with this job_id to follow it.",
+        }
 
     @tool(
         mcp,
-        title="Status of an FDS simulation (not available yet)",
+        title="Status of an FDS simulation",
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
     def fds_get_status(job_id: str) -> dict[str, object]:
-        """Report the progress of a simulation (not available yet).
+        """Report the progress of a simulation.
 
-        Planned: state (running, completed, failed, stopped by user), simulated
-        time versus T_END, time step, CFL, ERROR and WARNING lines from CHID.out.
+        Works for runs started by fds_run_simulation and for runs started outside
+        the server (read from CHID.out only).
 
         Args:
-            job_id: identifier returned by fds_run_simulation.
+            job_id: value returned by fds_run_simulation, i.e. the path of the
+                .fds file.
 
         Returns:
-            For now `available` is false and `message` explains what to do.
+            `state` ("running", "completed", "stopped by user", "failed" or "not
+            started"), simulated time and T_END in s, `progress` (0 to 1), time
+            step, step size, maximum CFL, `errors` and `warnings` from CHID.out and
+            the FDS console log, and `message` with the next step.
         """
-        return _not_available("fds_get_status")
+        source = paths.input_file(job_id)
+        case, status = _status(manager, source)
+        return _status_report(paths, source, case, status)
 
     @tool(
         mcp,
-        title="Stop an FDS simulation (not available yet)",
+        title="Stop an FDS simulation",
         annotations=ToolAnnotations(
             readOnlyHint=False, destructiveHint=True, openWorldHint=False
         ),
     )
     def fds_stop_simulation(job_id: str) -> dict[str, object]:
-        """Stop a simulation cleanly by creating CHID.stop (not available yet).
+        """Stop a running simulation cleanly by creating CHID.stop.
+
+        FDS checks for this file at each time step, writes its outputs and a
+        restart file, then ends; this can take a few time steps.
 
         Args:
-            job_id: identifier returned by fds_run_simulation.
+            job_id: value returned by fds_run_simulation, i.e. the path of the
+                .fds file.
 
         Returns:
-            For now `available` is false and `message` explains what to do.
+            `stop_requested` (false when the run was not running), `state` found
+            and `message`; then call fds_get_status to see "stopped by user".
         """
-        return _not_available("fds_stop_simulation")
+        source = paths.input_file(job_id)
+        try:
+            case, state = manager.request_stop(source)
+        except (FDSParseError, LaunchError) as error:
+            raise ToolError(str(error)) from error
+        requested = state == "running"
+        return {
+            "job_id": paths.display(source),
+            "chid": case.chid,
+            "stop_requested": requested,
+            "state": state,
+            "message": (
+                f"Created {case.chid}.stop; call fds_get_status in a moment."
+                if requested
+                else f"Nothing to stop: the run is {state}."
+            ),
+        }
+
+
+def _status(manager: JobManager, source: Path) -> tuple[Case, RunStatus]:
+    try:
+        return manager.status(source)
+    except (FDSParseError, LaunchError) as error:
+        raise ToolError(str(error)) from error
+
+
+def _status_report(
+    paths: PathPolicy, source: Path, case: Case, status: RunStatus
+) -> dict[str, object]:
+    out = status.out
+    errors = (out.errors if out else []) + status.errors
+    report: dict[str, object] = {
+        "job_id": paths.display(source),
+        "chid": case.chid,
+        "state": status.state,
+        "tracked": status.tracked,
+        "exit_code": status.exit_code,
+        "elapsed_s": round(status.elapsed_s, 1)
+        if status.elapsed_s is not None
+        else None,
+        "simulated_time_s": out.simulated_time_s if out else None,
+        "end_time_s": out.end_time_s if out else None,
+        "progress": out.progress if out else None,
+        "time_step": out.time_step if out else None,
+        "step_size_s": out.step_size_s if out else None,
+        "max_cfl": out.max_cfl if out else None,
+        "wall_clock_s": out.wall_clock_s if out else None,
+        "errors": list(dict.fromkeys(errors))[:MAX_LISTED_ERRORS],
+        "warnings": (out.warnings if out else [])[:MAX_LISTED_ERRORS],
+        "message": NEXT_STEP[status.state],
+    }
+    log_file = case.output(LOG_SUFFIX)
+    if log_file.is_file():
+        report["log"] = paths.display(log_file)
+    if not status.tracked and status.state == "running":
+        report["note"] = (
+            "This run was not started by this server (or the server restarted): "
+            "the state comes from CHID.out, which a crashed run leaves unfinished."
+        )
+    return report

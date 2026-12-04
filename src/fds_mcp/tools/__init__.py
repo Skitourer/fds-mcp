@@ -19,5 +19,5 @@ def register_tools(mcp: FastMCP, settings: Settings) -> None:
     register_input_tools(mcp, paths)
     register_result_tools(mcp, paths)
     register_slice_tools(mcp, paths)
-    register_simulation_tools(mcp)
+    register_simulation_tools(mcp, paths)
     register_guide(mcp)

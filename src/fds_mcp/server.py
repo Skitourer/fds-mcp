@@ -10,7 +10,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-from .config import Settings
+from .config import Settings, execution_settings
 from .http import TOKEN_ENV, check_token, run_http
 from .tools import register_tools
 
@@ -18,9 +18,9 @@ WORKSPACE_ENV = "FDS_MCP_WORKSPACE"
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 INSTRUCTIONS = (
     "Tools for Fire Dynamics Simulator (FDS, NIST): validate and summarise .fds input "
-    "files, read CHID_hrr.csv / CHID_devc.csv results and slice files. Usual order: "
-    "fds_validate_input, fds_summarize_input, then fds_read_results and "
-    "fds_read_slice after a run. "
+    "files, run FDS on them, read CHID_hrr.csv / CHID_devc.csv results and slice "
+    "files. Usual order: fds_validate_input, fds_summarize_input, fds_run_simulation "
+    "then fds_get_status until the run ends, then fds_read_results and fds_read_slice. "
     "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
     "best_practices, common_errors, outputs). Relative paths are resolved against the "
     "server workspace."
@@ -39,13 +39,13 @@ def build_server(
     return mcp
 
 
-def _env_workspace() -> Settings:
+def _env_settings() -> Settings:
     value = os.environ.get(WORKSPACE_ENV)
-    return Settings(workspace=Path(value) if value else None)
+    return execution_settings(Path(value) if value else None)
 
 
 # Module-level server for `mcp dev src/fds_mcp/server.py` (MCP Inspector).
-mcp = build_server(_env_workspace())
+mcp = build_server(_env_settings())
 
 
 def package_version() -> str:
@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> None:
     """Console-script entry point."""
     args = parse_args(argv)
     try:
-        settings = Settings(workspace=resolve_workspace(args))
+        settings = execution_settings(resolve_workspace(args))
         token = check_token(os.environ.get(TOKEN_ENV)) if args.http else ""
     except ValueError as error:
         sys.exit(f"fds-mcp: {error}")

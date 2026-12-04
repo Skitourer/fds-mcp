@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
+
+FDS_EXECUTABLE_ENV = "FDS_EXECUTABLE"
+MPIEXEC_ENV = "FDS_MPIEXEC"
+MAX_JOBS_ENV = "FDS_MCP_MAX_JOBS"
 
 
 @dataclass(frozen=True)
@@ -12,11 +17,34 @@ class Settings:
 
     ``workspace``: when set, every path received by a tool must resolve inside this
     directory (mandatory for the HTTP transport, optional for stdio).
+    ``fds_command`` / ``mpiexec_command``: programs that start FDS and MPI runs; empty
+    means ``fds`` / ``mpiexec`` on the PATH. Only the server sets them, never a client.
+    ``max_jobs``: FDS runs allowed at the same time.
     """
 
     workspace: Path | None = None
+    fds_command: tuple[str, ...] = ()
+    mpiexec_command: tuple[str, ...] = ()
+    max_jobs: int = 1
 
     def __post_init__(self) -> None:
-        """Store the workspace as an absolute, symlink-free path."""
+        """Store the workspace as an absolute, symlink-free path; check max_jobs."""
         if self.workspace is not None:
             object.__setattr__(self, "workspace", self.workspace.expanduser().resolve())
+        if self.max_jobs < 1:
+            raise ValueError(f"{MAX_JOBS_ENV} must be at least 1, got {self.max_jobs}")
+
+
+def execution_settings(workspace: Path | None) -> Settings:
+    """Settings with the FDS execution options read from the environment."""
+    executable = os.environ.get(FDS_EXECUTABLE_ENV, "").strip()
+    mpiexec = os.environ.get(MPIEXEC_ENV, "").strip()
+    max_jobs = os.environ.get(MAX_JOBS_ENV, "").strip() or "1"
+    if not max_jobs.isdigit():
+        raise ValueError(f"{MAX_JOBS_ENV} must be a whole number, got '{max_jobs}'")
+    return Settings(
+        workspace=workspace,
+        fds_command=(executable,) if executable else (),
+        mpiexec_command=(mpiexec,) if mpiexec else (),
+        max_jobs=int(max_jobs),
+    )

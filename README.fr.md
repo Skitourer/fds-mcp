@@ -6,13 +6,11 @@ Serveur [MCP](https://modelcontextprotocol.io) pour
 [Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). N'importe quel
 client MCP — Claude, GitHub Copilot dans VS Code, Cursor, Gemini CLI, ChatGPT, modèles
 locaux — peut **vérifier un fichier `.fds` avant de lancer des heures de calcul**,
-**résumer le cas**, **lire les résultats** (`_hrr.csv`, `_devc.csv`) et obtenir de
-**l'aide à la modélisation FDS**. Public visé : ingénieurs et chercheurs en sécurité
+**résumer le cas**, **lancer FDS et suivre le calcul**, **lire les résultats**
+(`_hrr.csv`, `_devc.csv`, slices) et obtenir de **l'aide à la modélisation FDS**. Public visé : ingénieurs et chercheurs en sécurité
 incendie qui utilisent FDS.
 
-> Statut : alpha. Le lancement de FDS depuis le serveur (`fds_run_simulation`,
-> `fds_get_status`, `fds_stop_simulation`) n'est pas encore disponible : ces outils
-> répondent « non disponible ».
+> Statut : alpha.
 
 ## Outils
 
@@ -26,7 +24,9 @@ prompts) ; les noms commencent par `fds_`, les choix sont des énumérations.
 | `fds_read_results(directory, chid, file, column, t_start, t_end, …)` | `file` = `all`/`hrr`/`devc` : colonnes, unités, min/max/instant du max/valeur finale, aperçu borné ; avec `column`, une série sur une plage de temps, sous-échantillonnée. |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Sans `slice_number` : les slices structurées (`&SLCF`) du cas, numérotées, avec grandeur, unité et plan (`y = 0.4 m`). Avec un numéro : minimum, maximum et moyenne de ce plan sur tous les maillages à chaque instant de sortie (liste bornée), extrêmes globaux avec instant et position. Lit directement `CHID.smv` et `CHID_*.sf`. |
 | `fds_get_guide(topic)` | `topic` = `workflow`, `mesh_resolution` (D*/dx, table des tailles de maille), `best_practices`, `common_errors`, `outputs`. Aussi publié en resources `fds://guide/{topic}` pour les clients qui les utilisent. |
-| `fds_run_simulation`, `fds_get_status`, `fds_stop_simulation` | Squelettes documentés (« non disponible : FDS non installé »). Le parseur de `CHID.out` destiné à `fds_get_status` est écrit et testé. |
+| `fds_run_simulation(path, mpi_processes, openmp_threads)` | Valide le fichier (refusé s'il contient des erreurs), puis lance FDS en arrière-plan dans le dossier du fichier et renvoie un `job_id` (le chemin du fichier). Le programme est celui configuré sur le serveur (`FDS_EXECUTABLE`, `FDS_MPIEXEC`) ; le nombre de processus est contrôlé par rapport aux maillages (`MPI_PROCESS`) et aux CPU ; au plus `FDS_MCP_MAX_JOBS` calculs simultanés. La sortie console va dans `CHID.log`. |
+| `fds_get_status(job_id)` | `running`, `completed`, `stopped by user`, `failed` ou `not started` ; temps simulé, avancement, pas de temps, CFL, lignes `ERROR`/`WARNING` de `CHID.out` et `CHID.log`. Suit aussi les calculs lancés hors du serveur. |
+| `fds_stop_simulation(job_id)` | Crée `CHID.stop` : FDS s'arrête proprement au pas de temps suivant et écrit un fichier de reprise. |
 
 Exemple de résumé de `fds_validate_input` :
 
@@ -51,6 +51,14 @@ projet sans rapport) ; le paquet installe les deux commandes `fds-mcp-server` et
 Options : `--workspace DOSSIER` (seuls les fichiers de ce dossier sont accessibles ;
 aussi `FDS_MCP_WORKSPACE`), `--http`, `--host`, `--port` (voir
 [Transport HTTP](#transport-http)).
+
+Lancement de FDS (variables d'environnement du serveur, voir
+[.env.example](.env.example)) : `FDS_EXECUTABLE` (par défaut `fds` dans le PATH),
+`FDS_MPIEXEC` (par défaut `mpiexec`, utilisé quand `mpi_processes > 1`),
+`FDS_MCP_MAX_JOBS` (1 par défaut). Sous Windows, lancer le serveur depuis un terminal
+où `fds` fonctionne (par ex. l'invite de commandes FDS, ou après `fdsinit`). Les calculs
+continuent quand le client ferme le serveur ; `fds_get_status` les retrouve à partir de
+`CHID.out` et `CHID.log`.
 
 ## Configuration des clients
 
@@ -152,8 +160,12 @@ Modèle de sécurité :
 - tout chemin doit se résoudre dans le dossier de travail (par défaut le dossier
   courant) ; `..` et les liens symboliques qui en sortent sont refusés ; les réponses
   donnent les chemins relatifs à ce dossier ;
-- aucun outil n'exécute de commande choisie par le client (le futur
-  `fds_run_simulation` ne lancera que l'exécutable FDS configuré sur le serveur) ;
+- aucun outil n'exécute de commande choisie par le client : `fds_run_simulation` ne
+  lance que les programmes FDS (et `mpiexec`) configurés sur le serveur, sans shell,
+  sur un fichier `.fds` du dossier de travail ; il refuse les entrées qui feraient
+  exécuter du texte par un shell à FDS (`&DUMP RESULTS_DIR`) ou lire des fichiers hors
+  du dossier de travail (`&CATF`)
+  ([ADR 0007](docs/adr/0007-running-fds-from-the-server.fr.md)) ;
 - écoute sur `127.0.0.1` par défaut, avec la protection contre le DNS rebinding de
   FastMCP ; pour l'exposer sur un réseau, le placer derrière un reverse proxy HTTPS.
 
@@ -197,11 +209,7 @@ uv run poe check     # ruff, format, pyright strict, pytest + couverture (comme 
 
 ## Feuille de route
 
-1. Installer FDS sur le PC Windows, lancer un cas test réel.
-2. Implémenter `fds_run_simulation` (processus asynchrone, `job_id`, `mpiexec`
-   optionnel, exécutable via `FDS_EXECUTABLE` ou le `PATH`), `fds_get_status` (lecture
-   de `CHID.out`) et `fds_stop_simulation` (`CHID.stop`), et les valider sur de vraies
-   sorties.
+1. Lancer un cas réel avec les outils d'exécution sous Windows (FDS avec Intel MPI).
 
 ## Licence
 

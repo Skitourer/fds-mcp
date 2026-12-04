@@ -7,17 +7,23 @@ skipped. Each case simulates about one second on a 1000-cell mesh.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from mcp.server.fastmcp import FastMCP
 
+from fds_mcp.config import Settings
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
+from fds_mcp.runner import JobManager
+from fds_mcp.server import build_server
 from fds_mcp.slices import list_slices, read_slice
 from fds_mcp.validation import validate_file
 
@@ -147,3 +153,62 @@ def test_slices_written_by_fds_are_read(fds_executable: str, tmp_path: Path) -> 
     assert report["points_per_time"] == 198
     assert report["times_in_window"] > 1
     assert report["max"]["value"] > 100
+
+
+def _tool(server: FastMCP, name: str, **arguments: object) -> dict[str, Any]:
+    result = asyncio.run(server.call_tool(name, arguments))
+    assert isinstance(result, tuple)
+    return result[1]  # type: ignore[return-value]
+
+
+def _status_until(
+    server: FastMCP, job_id: str, done: Callable[[dict[str, Any]], bool]
+) -> dict[str, Any]:
+    deadline = time.monotonic() + RUN_TIMEOUT_S
+    while not done(status := _tool(server, "fds_get_status", job_id=job_id)):
+        assert time.monotonic() < deadline, status
+        time.sleep(0.5)
+    return status
+
+
+def test_tools_run_follow_and_read_a_simulation(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    _case(tmp_path, "tool_run")
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    started = _tool(server, "fds_run_simulation", path="tool_run.fds")
+    status = _status_until(server, started["job_id"], lambda s: s["state"] != "running")
+    assert status["state"] == "completed", status
+    assert status["progress"] == 1.0
+    results = _tool(server, "fds_read_results", directory=".", chid="tool_run")
+    assert results["files"][0]["columns"][0]["name"] == "HRR"
+
+
+def test_tools_stop_a_simulation(fds_executable: str, tmp_path: Path) -> None:
+    _case(tmp_path, "tool_stop", t_end=600)
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    _tool(server, "fds_run_simulation", path="tool_stop.fds")
+    _status_until(server, "tool_stop.fds", lambda s: s["time_step"] is not None)
+    assert _tool(server, "fds_stop_simulation", job_id="tool_stop.fds")[
+        "stop_requested"
+    ]
+    stopped = _status_until(server, "tool_stop.fds", lambda s: s["state"] != "running")
+    assert stopped["state"] == "stopped by user"
+
+
+def test_runner_reports_setup_errors_from_the_log(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    # The tools refuse this file (undefined SURF_ID) before FDS starts; the manager is
+    # called directly to check how a run that FDS rejects is reported.
+    case = _case(tmp_path, "run_error")
+    case.write_text(
+        case.read_text(encoding="utf-8").replace("SURF_ID='BURNER'", "SURF_ID='NOPE'"),
+        encoding="utf-8",
+    )
+    manager = JobManager((fds_executable,), workspace=tmp_path)
+    job, _ = manager.start(case)
+    job.process.wait(timeout=RUN_TIMEOUT_S)
+    _, status = manager.status(case)
+    assert status.state == "failed"
+    assert status.errors[0].startswith("ERROR(812): VENT 1 SURF_ID NOPE not found.")
