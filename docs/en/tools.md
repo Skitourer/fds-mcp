@@ -5,7 +5,8 @@ Everything is exposed as tools (no client needs resources or prompts); names sta
 [workspace](install.md#options-and-environment-variables).
 
 Usual order: `fds_validate_input` → `fds_summarize_input` → `fds_run_simulation` →
-`fds_get_status` until the run ends → `fds_read_results` and `fds_read_slice`.
+`fds_get_status` until the run ends → `fds_read_results` and `fds_read_slice`;
+`fds_compare_results` to compare runs.
 
 ## Input files
 
@@ -36,6 +37,7 @@ Details and settings: [Running FDS](running-fds.md).
 | Tool | Purpose |
 |---|---|
 | `fds_read_results(directory, chid, file, column, t_start, t_end, threshold, crossing, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. With `threshold` and `crossing` (`above`/`below`): first time each column crosses the threshold, interpolated from every row (tenability checks, [ADR 0010](adr/0010-threshold-crossings-in-read-results.md)). |
+| `fds_compare_results(inputs, column, t_start, t_end, threshold, crossing, max_points)` | One column (HRR or a DEVC ID) of 2 to 4 runs given by their `.fds` files, reference first: the others are interpolated onto the reference times over the common time range. Per run max, time of max, final value, optional threshold crossing; per other run max and mean absolute difference and max difference relative to the reference peak; bounded aligned points. For mesh sensitivity studies and variants ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Without `slice_number`: the structured slices (`&SLCF`) of the case, numbered, with quantity, unit and plane (`y = 0.4 m`). With a number: minimum, maximum and mean of that plane over every mesh at each output time (bounded), overall extremes with time and location. Reads `CHID.smv` and `CHID_*.sf` directly. |
 
 ## Guide

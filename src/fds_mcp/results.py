@@ -186,9 +186,10 @@ def first_crossing(
     return None
 
 
-def _in_window(
+def in_window(
     rows: list[list[float]], t_start: float | None, t_end: float | None
 ) -> list[list[float]]:
+    """Rows whose time lies in [t_start, t_end] (either bound may be None)."""
     return [
         row
         for row in rows
@@ -207,7 +208,7 @@ def threshold_crossings(
     reached: list[tuple[float, dict[str, object]]] = []
     never: list[dict[str, object]] = []
     for table in tables:
-        window = _in_window(table.rows, t_start, t_end)
+        window = in_window(table.rows, t_start, t_end)
         times = [row[0] for row in window]
         for index in range(1, len(table.names)):
             values = [row[index] for row in window]
@@ -253,7 +254,7 @@ def extract_series(
 ) -> dict[str, object]:
     """One column over a time window, evenly downsampled to ``max_points``."""
     index = table.names.index(column)
-    window = _in_window(table.rows, t_start, t_end)
+    window = in_window(table.rows, t_start, t_end)
     step = max(1, math.ceil(len(window) / max_points)) if max_points > 0 else 1
     sampled = window[::step]
     if window and sampled[-1] is not window[-1]:

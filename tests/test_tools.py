@@ -24,6 +24,7 @@ EXPECTED_TOOLS = {
     "fds_validate_input",
     "fds_summarize_input",
     "fds_read_results",
+    "fds_compare_results",
     "fds_read_slice",
     "fds_get_guide",
     "fds_run_simulation",
@@ -53,6 +54,7 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_validate_input",
         "fds_summarize_input",
         "fds_read_results",
+        "fds_compare_results",
         "fds_read_slice",
         "fds_get_guide",
     ):
@@ -184,6 +186,54 @@ def test_read_results_threshold_crossings(call: Call) -> None:
             directory=str(RESULTS_DIR),
             chid="FM_15cm_Burner_C3H8_2cm",
             threshold=float("nan"),
+        )
+
+
+def _copied_run(tmp_path: Path, name: str, scale: float) -> Path:
+    """A run folder: an input file and the real FM burner HRR, scaled."""
+    folder = tmp_path / name
+    folder.mkdir()
+    chid = "FM_15cm_Burner_C3H8_2cm"
+    source = (RESULTS_DIR / f"{chid}_hrr.csv").read_text(encoding="utf-8").splitlines()
+    rows = [
+        ",".join([cells[0], f"{float(cells[1]) * scale:.6E}", *cells[2:]])
+        for cells in (line.split(",") for line in source[2:])
+    ]
+    (folder / f"{chid}_hrr.csv").write_text(
+        "\n".join([*source[:2], *rows]) + "\n", encoding="utf-8"
+    )
+    input_file = folder / f"{name}.fds"
+    input_file.write_text(f"&HEAD CHID='{chid}' /\n&TAIL /\n", encoding="utf-8")
+    return input_file
+
+
+def test_compare_results(call: Call, tmp_path: Path) -> None:
+    coarse = _copied_run(tmp_path, "coarse", 1.0)
+    fine = _copied_run(tmp_path, "fine", 1.1)
+    report = call(
+        "fds_compare_results",
+        inputs=[str(coarse), str(fine)],
+        column="HRR",
+        threshold=5.0,
+        max_points=10,
+    )
+    assert report["unit"] == "kW"
+    reference, other = report["runs"]
+    assert reference["difference"] is None
+    assert other["difference"]["max_relative_to_peak"] == pytest.approx(0.1, rel=1e-4)
+    assert other["first_crossing_s"] <= reference["first_crossing_s"]
+    assert len(report["points"]) <= 11
+    with pytest.raises(ToolError, match="2 to 4 input files"):
+        call("fds_compare_results", inputs=[str(coarse)], column="HRR")
+    with pytest.raises(ToolError, match="given twice"):
+        call("fds_compare_results", inputs=[str(coarse), str(coarse)], column="HRR")
+    with pytest.raises(ToolError, match="not found in"):
+        call("fds_compare_results", inputs=[str(coarse), str(fine)], column="NOPE")
+    with pytest.raises(ToolError, match="file not found"):
+        call(
+            "fds_compare_results",
+            inputs=[str(coarse), str(tmp_path / "absent.fds")],
+            column="HRR",
         )
 
 
