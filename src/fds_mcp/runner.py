@@ -291,6 +291,10 @@ class JobManager:
     def status(self, input_file: Path) -> tuple[Case, RunStatus]:
         """State of the run of this input file, tracked or not."""
         case, _ = self.load_case(input_file)
+        job = self.jobs.get(input_file)
+        # Poll before reading the files: FDS writes its final CHID.out message just
+        # before it exits, so an ended process always comes with its final files.
+        exit_code = job.process.poll() if job is not None else None
         out_file = case.output(".out")
         out = parse_out_file(out_file) if out_file.is_file() else None
         log_file = case.output(LOG_SUFFIX)
@@ -299,8 +303,6 @@ class JobManager:
             if log_file.is_file()
             else ""
         )
-        job = self.jobs.get(input_file)
-        exit_code = job.process.poll() if job is not None else None
         failure = start_failure(exit_code, log_text)
         errors = [failure] if failure else []
         errors += log_errors(log_text)
