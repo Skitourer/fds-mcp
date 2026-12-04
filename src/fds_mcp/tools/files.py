@@ -96,7 +96,7 @@ def register_file_tools(mcp: MCPServer, paths: PathPolicy, manager: JobManager) 
             `total_lines` and `validation` (valid, counts, issues of level error
             and warning, summary).
         """
-        target = _writable_input(paths, manager, path)
+        target = writable_input(paths, manager, path)
         try:
             backup = write_input(target, content, overwrite)
         except FilesError as error:
@@ -105,7 +105,7 @@ def register_file_tools(mcp: MCPServer, paths: PathPolicy, manager: JobManager) 
             "path": paths.display(target),
             "backup": backup,
             "total_lines": len(content.splitlines()),
-            "validation": _validation(target),
+            "validation": validation_report(target),
         }
 
     @tool(mcp, title="Edit one parameter of an FDS input file", annotations=WRITES)
@@ -162,11 +162,12 @@ def register_file_tools(mcp: MCPServer, paths: PathPolicy, manager: JobManager) 
             "path": paths.display(source),
             "change": f"{action} in {name} ({where})",
             "backup": backup,
-            "validation": _validation(source),
+            "validation": validation_report(source),
         }
 
 
-def _writable_input(paths: PathPolicy, manager: JobManager, raw: str) -> Path:
+def writable_input(paths: PathPolicy, manager: JobManager, raw: str) -> Path:
+    """Target of a write: a safe .fds name in the workspace, not running or queued."""
     target = paths.resolve(raw)
     if target.suffix.lower() != ".fds" or not SAFE_INPUT_NAME.fullmatch(target.name):
         raise ToolError(
@@ -188,7 +189,8 @@ def _check_idle(paths: PathPolicy, manager: JobManager, target: Path) -> None:
         )
 
 
-def _validation(path: Path) -> dict[str, object]:
+def validation_report(path: Path) -> dict[str, object]:
+    """Validation of a file just written: errors and warnings, without its path."""
     report = validate_file(path, "warning")
     report.pop("path", None)
     report.pop("fds_reference_version", None)

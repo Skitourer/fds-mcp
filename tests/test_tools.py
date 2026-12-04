@@ -34,6 +34,7 @@ EXPECTED_TOOLS = {
     "fds_read_input",
     "fds_write_input",
     "fds_edit_input",
+    "fds_build_case",
 }
 
 
@@ -65,7 +66,12 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_read_input",
     ):
         assert tools[name].annotations.read_only_hint is True
-    for name in ("fds_stop_simulation", "fds_write_input", "fds_edit_input"):
+    for name in (
+        "fds_stop_simulation",
+        "fds_write_input",
+        "fds_edit_input",
+        "fds_build_case",
+    ):
         assert tools[name].annotations.destructive_hint is True
 
 
@@ -77,6 +83,9 @@ def test_enum_parameters_in_schemas(server: MCPServer) -> None:
     assert '"all", "hrr", "devc"' in results_schema
     assert '"above", "below"' in results_schema
     assert '"mesh_resolution"' in json.dumps(tools["fds_get_guide"].input_schema)
+    builder_schema = json.dumps(tools["fds_build_case"].input_schema)
+    assert '"steady", "slow", "medium", "fast", "ultrafast"' in builder_schema
+    assert '"x_min", "x_max", "y_min", "y_max"' in builder_schema
 
 
 def test_server_instructions_are_client_neutral(server: MCPServer) -> None:

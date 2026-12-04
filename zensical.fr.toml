@@ -33,6 +33,7 @@ nav = [
       { "ADR 0013" = "adr/0013-hrr-check.md" },
       { "ADR 0014" = "adr/0014-run-queue.md" },
       { "ADR 0015" = "adr/0015-tools-write-input-files.md" },
+      { "ADR 0016" = "adr/0016-case-builder.md" },
   ] },
 ]
 

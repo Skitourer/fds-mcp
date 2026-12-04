@@ -19,8 +19,10 @@ Usual order: `fds_validate_input` → `fds_summarize_input` → `fds_run_simulat
 | `fds_write_input(path, content, overwrite)` | Creates or replaces an `.fds` file (missing folders created, previous version kept as `NAME.fds.bak`), then returns its validation; written even with errors so it can be fixed. |
 | `fds_edit_input(path, group, parameter, value, record_id, line)` | Sets (number, true/false, string, list of numbers) or removes one parameter of one record, chosen by ID, by line or as the only record of its group; the rest of the text is kept; returns the validation. |
 
+| `fds_build_case(path, title, room, cell_size, fire, fuel, soot_yield, co_yield, t_end, openings, devices, slices, meshes, …)` | Writes a complete, valid input file for a fire in a rectangular room: meshes aligned on the room with cell counts made of 2, 3 and 5, split along x for MPI; square burner snapped to the grid with HRRPUA set so the HRR is exact; t² growth (`slow` to `ultrafast`) or steady; wall openings to the outside; devices and slices. Fuel yields are required ([ADR 0016](adr/0016-case-builder.md)). |
+
 Clients without access to the server's files (web chats) create and change cases with
-the last four tools ([ADR 0015](adr/0015-tools-write-input-files.md)). A file being run
+the last five tools ([ADR 0015](adr/0015-tools-write-input-files.md)). A file being run
 or queued cannot be written or edited.
 
 Example `fds_validate_input` summary:

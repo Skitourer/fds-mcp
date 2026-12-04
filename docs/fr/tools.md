@@ -20,8 +20,10 @@ Ordre habituel : `fds_validate_input` → `fds_summarize_input` → `fds_run_sim
 | `fds_write_input(path, content, overwrite)` | Crée ou remplace un fichier `.fds` (dossiers manquants créés, version précédente gardée en `NOM.fds.bak`), puis renvoie sa validation ; écrit même avec des erreurs pour pouvoir le corriger. |
 | `fds_edit_input(path, group, parameter, value, record_id, line)` | Fixe (nombre, true/false, chaîne, liste de nombres) ou retire un paramètre d'un enregistrement, choisi par son ID, sa ligne ou comme seul enregistrement de son groupe ; le reste du texte est conservé ; renvoie la validation. |
 
+| `fds_build_case(path, title, room, cell_size, fire, fuel, soot_yield, co_yield, t_end, openings, devices, slices, meshes, …)` | Écrit un fichier d'entrée complet et valide pour un feu dans un local rectangulaire : maillages alignés sur le local avec des nombres de mailles faits de 2, 3 et 5, découpés selon x pour MPI ; brûleur carré calé sur la grille avec un HRRPUA qui donne exactement le HRR ; croissance t² (`slow` à `ultrafast`) ou constante ; ouvertures vers l'extérieur dans les murs ; capteurs et slices. Les taux de production (suies, CO) sont obligatoires ([ADR 0016](adr/0016-case-builder.md)). |
+
 Les clients sans accès aux fichiers du serveur (chats web) créent et modifient les cas
-avec ces quatre derniers outils ([ADR 0015](adr/0015-tools-write-input-files.md)). Un
+avec ces cinq derniers outils ([ADR 0015](adr/0015-tools-write-input-files.md)). Un
 fichier en cours de calcul ou en file d'attente ne peut être ni écrit ni modifié.
 
 Exemple de résumé de `fds_validate_input` :

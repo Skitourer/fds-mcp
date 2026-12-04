@@ -17,3 +17,4 @@ Architecture decision records: context, decision, consequences and rejected alte
 - [ADR 0013 – Obtained HRR compared with the prescribed HRR](0013-hrr-check.md)
 - [ADR 0014 – Run queue in memory](0014-run-queue.md)
 - [ADR 0015 – Tools write input files](0015-tools-write-input-files.md)
+- [ADR 0016 – Room fire case builder](0016-case-builder.md)
