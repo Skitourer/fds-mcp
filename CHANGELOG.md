@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.5.1...v0.6.0) (2026-12-04)
+
+
+### Features
+
+* threshold crossing times in fds_read_results (tenability checks) ([#34](https://github.com/Skitourer/fds-mcp-server/issues/34)) ([d4517a6](https://github.com/Skitourer/fds-mcp-server/commit/d4517a6144f70de1736ae54f8d078a82defca962)), closes [#33](https://github.com/Skitourer/fds-mcp-server/issues/33)
+
 ## [0.5.1](https://github.com/Skitourer/fds-mcp-server/compare/v0.5.0...v0.5.1) (2026-12-04)
 
 
