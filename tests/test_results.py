@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -122,12 +123,14 @@ def test_long_column_list_is_shortened() -> None:
         read_results(RESULTS_DIR, "ATF_Corridors_050_kW", column="NOPE")
 
 
-def test_symbolic_links_leaving_the_folder_are_ignored(tmp_path: Path) -> None:
+def test_symbolic_links_leaving_the_folder_are_ignored(
+    tmp_path: Path, symlink: Callable[[Path, Path], None]
+) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret_hrr.csv").write_text("s,kW\nTime,HRR\n0,1\n")
     case = tmp_path / "case"
     case.mkdir()
-    (case / "secret_hrr.csv").symlink_to(outside / "secret_hrr.csv")
+    symlink(case / "secret_hrr.csv", outside / "secret_hrr.csv")
     with pytest.raises(ResultsError, match="no secret_hrr"):
         read_results(case, "secret")
