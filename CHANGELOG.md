@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.14.1...v0.15.0) (2026-12-04)
+
+
+### Features
+
+* create variants of a case with fds_create_variant ([#65](https://github.com/Skitourer/fds-mcp-server/issues/65)) ([947298e](https://github.com/Skitourer/fds-mcp-server/commit/947298e29125aef30ae9a83f6ede9a34fa3ee876)), closes [#64](https://github.com/Skitourer/fds-mcp-server/issues/64)
+
 ## [0.14.1](https://github.com/Skitourer/fds-mcp-server/compare/v0.14.0...v0.14.1) (2026-12-04)
 
 
