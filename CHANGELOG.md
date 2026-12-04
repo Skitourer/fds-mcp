@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.12.0...v0.13.0) (2026-12-04)
+
+
+### Features
+
+* list, read, write and edit input files through tools ([#57](https://github.com/Skitourer/fds-mcp-server/issues/57)) ([6686a48](https://github.com/Skitourer/fds-mcp-server/commit/6686a48556c303b4870ca04732911913e43fce5c))
+
 ## [0.12.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.11.0...v0.12.0) (2026-12-04)
 
 
