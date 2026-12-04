@@ -12,7 +12,7 @@ Le programme est fixé par le serveur, jamais par le client :
 |---|---|---|
 | `FDS_EXECUTABLE` | `fds` dans le PATH | Programme FDS. |
 | `FDS_MPIEXEC` | `mpiexec` dans le PATH | Lanceur MPI, utilisé quand `mpi_processes > 1` (`mpiexec -n N fds cas.fds`). |
-| `FDS_MCP_MAX_JOBS` | 1 | Nombre de calculs simultanés autorisés. |
+| `FDS_MCP_MAX_JOBS` | 1 | Nombre de calculs simultanés autorisés ; les suivants sont mis en file d'attente. |
 
 Sous Windows, lancer le serveur depuis un terminal où `fds` fonctionne (l'invite de
 commandes FDS, ou après `fdsinit`) pour que FDS et Intel MPI trouvent leurs
@@ -29,12 +29,30 @@ Le calcul est refusé, avec la raison et la correction, quand :
   un `MPI_PROCESS` au-delà du dernier processus (`ERROR(112)`, `ERROR(115)`,
   `ERROR(114)` de FDS) ;
 - `mpi_processes × openmp_threads` dépasse le nombre de CPU du serveur ;
-- `FDS_MCP_MAX_JOBS` calculs tournent déjà, ou ce fichier est déjà en cours ;
+- ce fichier est déjà en cours ou en file d'attente, ou la file contient déjà 20 calculs ;
 - le fichier ferait exécuter du texte par un shell à FDS ou lire des fichiers hors du
   dossier de travail (voir la [sécurité](http.md#modele-de-securite)).
 
 Un `CHID.stop` laissé par un arrêt précédent est supprimé (FDS refuse de démarrer
 avec).
+
+## File d'attente
+
+Quand `FDS_MCP_MAX_JOBS` calculs tournent déjà, un calcul contrôlé est mis en file
+d'attente au lieu d'être refusé ([ADR 0014](adr/0014-run-queue.md)) :
+`fds_run_simulation` renvoie l'état `queued` et `queue_position`, et le serveur le
+lance de lui-même quand un calcul se termine, dans l'ordre de soumission. On peut
+soumettre toute une série (étude de sensibilité au maillage, variantes) d'un coup, puis
+la comparer avec `fds_compare_results`.
+
+- `fds_get_status` indique `queued` et la position ; `fds_stop_simulation` retire le
+  calcul de la file.
+- Les contrôles ont lieu à la soumission ; `restart` et `t_end` modifient le fichier
+  d'entrée tout de suite.
+- Si FDS ne peut pas être lancé quand vient son tour, le calcul est `failed` avec la
+  raison.
+- La file vit dans la mémoire du serveur : elle est perdue si le serveur s'arrête (les
+  calculs déjà lancés continuent).
 
 ## Pendant et après le calcul
 

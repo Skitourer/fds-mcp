@@ -31,6 +31,9 @@ from .summary import DEFAULT_T_END
 LOG_SUFFIX = ".log"
 FINAL_STATES = ("completed", "stopped by user", "failed")
 FINAL_EXIT_WAIT_S = 30
+# Runs waiting for a free slot; bounded so a client loop cannot grow it without end.
+MAX_QUEUED = 20
+DISPATCH_INTERVAL_S = 1.0
 # Relative folder made of plain names: FDS passes RESULTS_DIR to a shell `mkdir -p`
 # without quoting (Source/read.f90, READ_DUMP), so anything else could run commands.
 SAFE_RESULTS_DIR = re.compile(r"[A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-]+)*/?")
@@ -86,6 +89,16 @@ class Job:
 
 
 @dataclass
+class QueuedRun:
+    """A checked run waiting for a free slot (FDS_MCP_MAX_JOBS)."""
+
+    case: Case
+    command: list[str]
+    mpi_processes: int
+    openmp_threads: int
+
+
+@dataclass
 class RunStatus:
     """What fds_get_status reports."""
 
@@ -96,6 +109,7 @@ class RunStatus:
     out: OutStatus | None = None
     errors: list[str] = field(default_factory=lambda: [])
     remaining_wall_s: float | None = None
+    queue_position: int | None = None
 
 
 def case_chid(records: list[NamelistRecord], input_file: Path) -> str:
@@ -338,7 +352,12 @@ class JobManager:
         self.workspace = workspace
         self.cpu_count = cpu_count or os.cpu_count() or 1
         self.jobs: dict[Path, Job] = {}
-        self._lock = threading.Lock()
+        self.queue: list[QueuedRun] = []
+        # Why a queued run could not be started, until the file is submitted again.
+        self.launch_errors: dict[Path, str] = {}
+        self._dispatcher: threading.Thread | None = None
+        # Reentrant: the dispatcher holds it while it checks the runs' status.
+        self._lock = threading.RLock()
 
     def load_case(self, input_file: Path) -> tuple[Case, list[NamelistRecord]]:
         """Parse the input file and find its CHID."""
@@ -347,8 +366,13 @@ class JobManager:
 
     def start(
         self, input_file: Path, mpi_processes: int = 1, openmp_threads: int = 1
-    ) -> tuple[Job, list[str]]:
-        """Check and launch a run; return the job and notes about what was done."""
+    ) -> tuple[Job | QueuedRun, list[str]]:
+        """Check a run and launch it, or queue it when every slot is taken.
+
+        Returns the job (or the queued run) and notes about what was done. Queued
+        runs start in submission order as runs end; the queue lives in memory and
+        is lost if the server stops.
+        """
         if not SAFE_INPUT_NAME.fullmatch(input_file.name):
             raise LaunchError(
                 f"file name '{input_file.name}' may only contain letters, digits, "
@@ -362,21 +386,67 @@ class JobManager:
         command = build_command(
             self._fds(), self._mpiexec(mpi_processes), mpi_processes, input_file.name
         )
+        run = QueuedRun(case, command, mpi_processes, openmp_threads)
         with self._lock:
-            self._check_capacity(input_file)
-            notes = restart_notes + _remove_stale_stop_file(case)
-            earlier_out = file_signature(case.output(".out"))
-            job = Job(
-                case=case,
-                process=_spawn(command, case, openmp_threads),
-                command=command,
-                started=time.monotonic(),
-                mpi_processes=mpi_processes,
-                openmp_threads=openmp_threads,
-                earlier_out=earlier_out,
-            )
-            self.jobs[input_file] = job
+            running = self._check_capacity(input_file)
+            self.launch_errors.pop(input_file, None)
+            if self.queue or len(running) >= self.max_jobs:
+                self.queue.append(run)
+                self._start_dispatcher()
+                return run, [
+                    *restart_notes,
+                    f"queued at position {len(self.queue)}: {len(running)} run(s) "
+                    f"going, the server allows {self.max_jobs} (FDS_MCP_MAX_JOBS); "
+                    "it starts when a slot is free",
+                ]
+            job, launch_notes = self._launch(run)
+        return job, restart_notes + launch_notes
+
+    def _launch(self, run: QueuedRun) -> tuple[Job, list[str]]:
+        """Spawn FDS for a checked run (the lock is held)."""
+        notes = _remove_stale_stop_file(run.case)
+        earlier_out = file_signature(run.case.output(".out"))
+        job = Job(
+            case=run.case,
+            process=_spawn(run.command, run.case, run.openmp_threads),
+            command=run.command,
+            started=time.monotonic(),
+            mpi_processes=run.mpi_processes,
+            openmp_threads=run.openmp_threads,
+            earlier_out=earlier_out,
+        )
+        self.jobs[run.case.input_file] = job
         return job, notes
+
+    def _start_dispatcher(self) -> None:
+        if self._dispatcher is None or not self._dispatcher.is_alive():
+            self._dispatcher = threading.Thread(
+                target=self._dispatch, name="fds-queue", daemon=True
+            )
+            self._dispatcher.start()
+
+    def _dispatch(self) -> None:
+        """Start queued runs as slots free up; end when the queue is empty."""
+        while True:
+            time.sleep(DISPATCH_INTERVAL_S)
+            with self._lock:
+                if not self.queue:
+                    return
+                self._start_queued()
+
+    def _start_queued(self) -> None:
+        going = len([job for job in self.jobs.values() if self._is_going(job)])
+        while self.queue and going < self.max_jobs:
+            run = self.queue.pop(0)
+            try:
+                self._launch(run)
+            except OSError as error:
+                self.launch_errors[run.case.input_file] = (
+                    f"FDS could not be started ({error.strerror or error}): check "
+                    "FDS_EXECUTABLE and FDS_MPIEXEC on the server."
+                )
+                continue
+            going += 1
 
     def prepare(
         self, input_file: Path, restart: bool | None, t_end: float | None
@@ -397,6 +467,13 @@ class JobManager:
     def status(self, input_file: Path) -> tuple[Case, RunStatus]:
         """State of the run of this input file, tracked or not."""
         case, records = self.load_case(input_file)
+        with self._lock:
+            position = self._queue_position(input_file)
+            launch_error = self.launch_errors.get(input_file)
+        if position is not None:
+            return case, RunStatus("queued", tracked=True, queue_position=position)
+        if launch_error is not None:
+            return case, RunStatus("failed", tracked=True, errors=[launch_error])
         job = self.jobs.get(input_file)
         # Poll before reading the files: FDS writes its final CHID.out message just
         # before it exits, so an ended process always comes with its final files.
@@ -442,7 +519,15 @@ class JobManager:
         )
 
     def request_stop(self, input_file: Path) -> tuple[Case, str]:
-        """Create CHID.stop when the run is going; return the state found."""
+        """Create CHID.stop when the run is going, or take it out of the queue.
+
+        Returns the state found.
+        """
+        with self._lock:
+            position = self._queue_position(input_file)
+            if position is not None:
+                run = self.queue.pop(position - 1)
+                return run.case, "queued"
         case, status = self.status(input_file)
         if status.state == "running":
             # FDS checks for CHID.stop at each time step and ends cleanly with a
@@ -450,18 +535,31 @@ class JobManager:
             case.output(".stop").touch()
         return case, status.state
 
-    def _check_capacity(self, input_file: Path) -> None:
+    def _queue_position(self, input_file: Path) -> int | None:
+        for position, run in enumerate(self.queue, start=1):
+            if run.case.input_file == input_file:
+                return position
+        return None
+
+    def _check_capacity(self, input_file: Path) -> list[Path]:
+        """Input files of the runs going; refuse a file already running or queued."""
         running = [path for path, job in self.jobs.items() if self._is_going(job)]
         if input_file in running:
             raise LaunchError(
                 "this input file is already running: follow it with fds_get_status "
                 "or stop it with fds_stop_simulation."
             )
-        if len(running) >= self.max_jobs:
+        if self._queue_position(input_file) is not None:
             raise LaunchError(
-                f"{len(running)} run(s) already going, the server allows "
-                f"{self.max_jobs} (FDS_MCP_MAX_JOBS): wait or stop one."
+                "this input file is already queued: follow it with fds_get_status, "
+                "or take it out of the queue with fds_stop_simulation."
             )
+        if len(self.queue) >= MAX_QUEUED:
+            raise LaunchError(
+                f"the queue is full ({MAX_QUEUED} runs): wait for runs to end or "
+                "take some out with fds_stop_simulation."
+            )
+        return running
 
     def _is_going(self, job: Job) -> bool:
         """Process alive and not just closing after its final CHID.out message."""

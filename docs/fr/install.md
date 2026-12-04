@@ -22,7 +22,7 @@ projet sans rapport) ; le paquet installe les deux commandes `fds-mcp-server` et
 | `FDS_MCP_TOKEN` | Jeton Bearer exigé par le transport HTTP. |
 | `FDS_EXECUTABLE` | Programme FDS pour [lancer FDS](running-fds.md) (par défaut `fds` dans le PATH). |
 | `FDS_MPIEXEC` | Lanceur MPI quand `mpi_processes > 1` (par défaut `mpiexec` dans le PATH). |
-| `FDS_MCP_MAX_JOBS` | Nombre de calculs FDS simultanés autorisés (1 par défaut). |
+| `FDS_MCP_MAX_JOBS` | Nombre de calculs FDS simultanés autorisés (1 par défaut) ; les suivants sont mis en file d'attente. |
 
 Le fichier `.env.example` du dépôt les liste avec des commentaires.
 

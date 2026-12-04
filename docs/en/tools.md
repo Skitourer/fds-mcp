@@ -26,9 +26,9 @@ simple_test.fds: OK - 0 error(s), 0 warning(s), 1 info(s)
 
 | Tool | Purpose |
 |---|---|
-| `fds_run_simulation(path, mpi_processes, openmp_threads, restart, t_end)` | Validates the file (refused if it has errors), then starts FDS in the background in the file's folder and returns a `job_id` (the input path). `restart=true` resumes a stopped run from its restart files, `t_end` sets a new end time; both edit the input file ([Running FDS](running-fds.md#restarting-a-run)). |
+| `fds_run_simulation(path, mpi_processes, openmp_threads, restart, t_end)` | Validates the file (refused if it has errors), then starts FDS in the background in the file's folder and returns a `job_id` (the input path); when the server already runs `FDS_MCP_MAX_JOBS` runs, the run is queued and starts by itself ([Running FDS](running-fds.md#queue)). `restart=true` resumes a stopped run from its restart files, `t_end` sets a new end time; both edit the input file ([Running FDS](running-fds.md#restarting-a-run)). |
 | `fds_get_status(job_id)` | `running`, `completed`, `stopped by user`, `failed` or `not started`; simulated time, progress, estimated wall-clock time left (`remaining_wall_s`, from the recent speed in `CHID_steps.csv`), time step, CFL, `ERROR`/`WARNING` lines from `CHID.out` and `CHID.log`; once the run has ended, `hrr_check` as in `fds_read_results`. Also follows runs started outside the server. |
-| `fds_stop_simulation(job_id)` | Creates `CHID.stop`: FDS ends cleanly at the next time step and writes a restart file. |
+| `fds_stop_simulation(job_id)` | Creates `CHID.stop`: FDS ends cleanly at the next time step and writes a restart file. A queued run is taken out of the queue. |
 
 Details and settings: [Running FDS](running-fds.md).
 
