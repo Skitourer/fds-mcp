@@ -5,8 +5,7 @@
 
 ### Features
 
-* run FDS from the server (fds_run_simulation, fds_get_status, fds_stop_simulation) ([#16](https://github.com/Skitourer/fds-mcp-server/issues/16)) ([8eb5f10](https://github.com/Skitourer/fds-mcp-server/commit/8eb5f10cfe820cda97fe456ee5849902bd4e8249))
-* run FDS from the server with fds_run_simulation, fds_get_status and fds_stop_simulation ([8eb5f10](https://github.com/Skitourer/fds-mcp-server/commit/8eb5f10cfe820cda97fe456ee5849902bd4e8249)), closes [#15](https://github.com/Skitourer/fds-mcp-server/issues/15)
+* run FDS from the server with fds_run_simulation, fds_get_status and fds_stop_simulation ([#16](https://github.com/Skitourer/fds-mcp-server/issues/16)) ([8eb5f10](https://github.com/Skitourer/fds-mcp-server/commit/8eb5f10cfe820cda97fe456ee5849902bd4e8249)), closes [#15](https://github.com/Skitourer/fds-mcp-server/issues/15)
 
 ## [0.3.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.2.0...v0.3.0) (2026-12-03)
 
