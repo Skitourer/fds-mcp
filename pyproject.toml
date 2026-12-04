@@ -3,7 +3,7 @@ name = "fds-mcp-server"
 version = "0.4.0"
 description = "MCP server for Fire Dynamics Simulator (FDS, NIST): validate and summarise inputs, read results. Works with any MCP client."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Skitourer" }]
@@ -13,7 +13,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Physics",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -53,7 +52,7 @@ packages = ["src/fds_mcp"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 extend-exclude = ["tests/data"]
 
 [tool.ruff.lint]
@@ -69,7 +68,7 @@ convention = "google"
 
 [tool.pyright]
 include = ["src", "tests", "scripts"]
-pythonVersion = "3.10"
+pythonVersion = "3.11"
 typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]

@@ -37,7 +37,7 @@ simple_test.fds: OK - 0 error(s), 0 warning(s), 1 info(s)
 
 ## Installation et lancement
 
-Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python ≥ 3.10 si besoin).
+Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python ≥ 3.11 si besoin).
 
 ```bash
 uvx fds-mcp-server              # serveur stdio (ce que lancent les clients MCP)
