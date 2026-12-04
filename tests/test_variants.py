@@ -35,7 +35,7 @@ def test_new_chid_changes_and_refinement() -> None:
             Change("TIME", "T_END", 30.0),
             Change("VENT", "SURF_ID", "MIRROR", line=10),
         ],
-        refine_mesh=2,
+        cell_size_factor=0.5,
     )
     assert _params(variant.text, "HEAD")[0]["CHID"] == "room_fine"
     assert _params(variant.text, "SURF")[0]["HRRPUA"] == 1000
@@ -54,14 +54,15 @@ def test_new_chid_changes_and_refinement() -> None:
         "set IJK=20,20,20 in &MESH (line 4)",
     ]
     assert (variant.cells_before, variant.cells_after) == (2000, 16000)
-    assert "16 times as long" in variant.notes[-1]
+    assert "8 times the cells" in variant.notes[-1]
+    assert "about 16 times as long" in variant.notes[-1]
 
 
 def test_plain_copy_and_coarsening_with_unusual_counts() -> None:
     copy = make_variant(SOURCE, "room_copy", [], None)
     assert copy.text == SOURCE.replace("'room'", "'room_copy'")
     assert copy.notes == []
-    coarse = make_variant(SOURCE.replace("10,10,10", "14,14,14"), "c", [], 0.5)
+    coarse = make_variant(SOURCE.replace("10,10,10", "14,14,14"), "c", [], 2)
     assert coarse.cells_after == 2 * 7**3
     assert "7, 7, 7 cells has factors other than 2, 3 and 5" in coarse.notes[0]
 
@@ -79,9 +80,9 @@ def test_head_is_added_when_missing() -> None:
         ([Change("VENT", "SURF_ID", "OPEN")], None, "change 1: 2 &VENT records"),
         ([Change("SURF", "HRRPUA", 1.0, record_id="FIRE")], None, "IDs: BURNER"),
         ([Change("TIME", "T_END")] * 51, None, "at most 50"),
-        ([], 1.25, "10 cells times 1.25 is 12.5"),
-        ([], 0.15, "not a whole number"),
-        ([], 20, "between 0.1 and 8"),
+        ([], 0.8, "10 cells / 0.8 is 12.5"),
+        ([], 3, r"work for every mesh: 0\.5, 0\.333, 0\.25, 2, 5;"),
+        ([], 20, "between 0.125 and 10"),
     ],
 )
 def test_refused_variants(
@@ -93,19 +94,32 @@ def test_refused_variants(
 
 def test_refinement_needs_meshes_with_ijk() -> None:
     with pytest.raises(VariantError, match="no &MESH record"):
-        make_variant("&HEAD CHID='a' /\n&TAIL /\n", "b", [], 2)
+        make_variant("&HEAD CHID='a' /\n&TAIL /\n", "b", [], 0.5)
     with pytest.raises(VariantError, match="no IJK of three numbers"):
-        make_variant("&MESH XB=0,1,0,1,0,1 /\n", "b", [], 2)
+        make_variant("&MESH XB=0,1,0,1,0,1 /\n", "b", [], 0.5)
 
 
 def test_objects_off_the_new_grid_are_reported() -> None:
     # 4 cells per metre: 0.4 and 0.6 fall between grid lines.
-    coarse = make_variant(SOURCE, "room_coarse", [], 0.4)
+    coarse = make_variant(SOURCE, "room_coarse", [], 2.5)
     assert "off the new grid: &VENT line 9;" in coarse.notes[-1]
     many = SOURCE.replace(
         "&TAIL /", "".join(f"&OBST XB=0.1,0.3,0,1,0,{i / 10} /\n" for i in range(1, 13))
     )
-    assert "and 3 more" in make_variant(many, "b", [], 0.4).notes[-1]
+    assert "and 3 more" in make_variant(many, "b", [], 2.5).notes[-1]
     assert not any(
-        "off the new grid" in note for note in make_variant(SOURCE, "c", [], 2).notes
+        "off the new grid" in note for note in make_variant(SOURCE, "c", [], 0.5).notes
     )
+
+
+def test_objects_already_off_the_grid_are_not_reported() -> None:
+    # 0.25 m cells in the source: the burner at 0.4-0.6 m is already off the grid.
+    already = make_variant(SOURCE.replace("10,10,10", "4,4,4"), "d", [], 0.5)
+    assert not any("off the new grid" in note for note in already.notes)
+
+
+def test_a_third_and_common_divisors() -> None:
+    third = make_variant(SOURCE, "third", [], 0.333)
+    assert third.cells_after == 2000 * 27
+    with pytest.raises(VariantError, match=r"0\.25 \(none coarser"):
+        make_variant(SOURCE.replace("10,10,10", "15,15,7"), "b", [], 2)

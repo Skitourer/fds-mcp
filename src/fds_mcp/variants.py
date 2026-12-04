@@ -1,4 +1,4 @@
-"""Variant of an input file: new CHID, parameter changes and mesh refinement (pure).
+"""Variant of an input file: new CHID, parameter changes and cell size (pure).
 
 A study compares runs of one case that differ by a few parameters (fire size,
 opening, cell size). Copying the file and editing it textually keeps everything
@@ -16,6 +16,8 @@ from .inputedit import InputEditError, Value, edit_parameter, format_value
 from .parser import FDSParseError, NamelistRecord, parse_text
 
 MAX_CHANGES = 50
+MIN_FACTOR = 0.125
+MAX_FACTOR = 10.0
 MAX_LISTED_OFF_GRID = 10
 # Fraction of a cell: coordinates written with a few decimals land within it.
 GRID_TOLERANCE = 1e-3
@@ -51,9 +53,9 @@ class Variant:
 
 
 def make_variant(
-    text: str, chid: str, changes: list[Change], refine_mesh: float | None
+    text: str, chid: str, changes: list[Change], cell_size_factor: float | None
 ) -> Variant:
-    """Source text with CHID ``chid``, ``changes`` applied, then meshes refined."""
+    """Source text with CHID ``chid``, ``changes`` applied, then cell sizes scaled."""
     if len(changes) > MAX_CHANGES:
         raise VariantError(
             f"{len(changes)} changes: at most {MAX_CHANGES}; write the file whole "
@@ -68,8 +70,8 @@ def make_variant(
     for number, change in enumerate(changes, start=1):
         edited = _apply(edited, change, number, done)
     notes: list[str] = []
-    if refine_mesh is not None:
-        edited = _refine(edited, refine_mesh, done, notes)
+    if cell_size_factor is not None:
+        edited = _rescale(edited, cell_size_factor, done, notes)
     return Variant(
         text=edited,
         changes=done,
@@ -105,24 +107,35 @@ def _apply(text: str, change: Change, number: int, done: list[str]) -> str:
     return edited
 
 
-def _refine(text: str, factor: float, done: list[str], notes: list[str]) -> str:
-    if not 0.1 <= factor <= 8:
+def _rescale(text: str, factor: float, done: list[str], notes: list[str]) -> str:
+    """Cell counts of every mesh divided by ``factor`` (the cell size multiplier)."""
+    if not MIN_FACTOR <= factor <= MAX_FACTOR:
         raise VariantError(
-            f"refine_mesh {factor:g}: give a factor between 0.1 and 8 (2 halves "
-            "the cell size, 0.5 doubles it)."
+            f"cell_size_factor {factor:g}: give a factor between {MIN_FACTOR} and "
+            f"{MAX_FACTOR:g} (0.5 halves the cell size: a mesh twice as fine; 2 "
+            "doubles it: twice as coarse)."
         )
-    records = [record for record in _parse(text) if record.group == "MESH"]
+    # 0.333 means a third: cell counts are then multiplied by exactly 3.
+    inverse = round(1 / factor)
+    if inverse >= 2 and abs(1 / factor - inverse) < 0.01:
+        factor = 1 / inverse
+    source = _parse(text)
+    records = [record for record in source if record.group == "MESH"]
     if not records:
-        raise VariantError("the file has no &MESH record to refine.")
-    refined_meshes: list[str] = []
-    # From the last record up: a rewritten IJK never moves the lines above it.
-    for record in reversed(records):
+        raise VariantError("the file has no &MESH record to change.")
+    all_counts: list[int] = []
+    for record in records:
         counts = record.numbers("IJK", 3)
         if counts is None:
             raise VariantError(
-                f"&MESH at line {record.line} has no IJK of three numbers to refine."
+                f"&MESH at line {record.line} has no IJK of three numbers to change."
             )
-        refined = [_scaled(count, factor, record.line) for count in counts]
+        all_counts += [round(count) for count in counts]
+    refined_meshes: list[str] = []
+    # From the last record up: a rewritten IJK never moves the lines above it.
+    for record in reversed(records):
+        counts = record.numbers("IJK", 3) or []
+        refined = [_scaled(count, factor, record.line, all_counts) for count in counts]
         try:
             text, _ = edit_parameter(
                 text,
@@ -132,7 +145,7 @@ def _refine(text: str, factor: float, done: list[str], notes: list[str]) -> str:
                 line=record.line,
             )
         except InputEditError as error:
-            raise VariantError(f"cannot refine: {error}") from error
+            raise VariantError(f"cannot change the mesh: {error}") from error
         refined_meshes.append(
             f"set IJK={','.join(str(count) for count in refined)} in &MESH "
             f"(line {record.line})"
@@ -145,29 +158,28 @@ def _refine(text: str, factor: float, done: list[str], notes: list[str]) -> str:
                 "slower."
             )
     done.extend(reversed(refined_meshes))
+    # Cells scale as 1/factor³ and the time step (CFL) as factor.
+    cost = factor**-4
     notes.append(
-        f"cells change in proportion to {factor:g}³ and the time step shrinks with "
-        f"the cell size: expect the run to take about {factor**4:g} times as long."
+        f"cell size x {factor:g}: {factor**-3:.3g} times the cells and a time step "
+        f"{factor:g} times as long; expect the run to take about {cost:.3g} times "
+        "as long."
     )
-    notes.extend(off_grid(_parse(text)))
+    notes.extend(off_grid(source, _parse(text)))
     return text
 
 
-def off_grid(records: list[NamelistRecord]) -> list[str]:
-    """Obstructions and vents whose XB does not fall on the grid lines of their mesh.
+def off_grid(before: list[NamelistRecord], after: list[NamelistRecord]) -> list[str]:
+    """Obstructions and vents on the grid lines before refinement but not after.
 
     FDS moves each face to the nearest grid line, so such an object changes size;
-    for a burner the area, hence the HRR, changes too.
+    for a burner the area, hence the HRR, changes too. Objects already off the
+    grid in the source are not the variant's doing and are not reported.
     """
-    meshes = build_domain(records).meshes
-    found: list[str] = []
-    for record in records:
-        values = record.numbers("XB", 6) if record.group in ("OBST", "VENT") else None
-        if values is None or "MULT_ID" in record.params:
-            continue
-        box = normalise_box(values)
-        if any(_misses_grid(box, mesh.xb, mesh.ijk) for mesh in meshes):
-            found.append(f"&{record.group} line {record.line}")
+    already = set(_off_grid_objects(before))
+    found = [
+        label for key, label in _off_grid_objects(after).items() if key not in already
+    ]
     if not found:
         return []
     listed = ", ".join(found[:MAX_LISTED_OFF_GRID])
@@ -177,6 +189,20 @@ def off_grid(records: list[NamelistRecord]) -> list[str]:
         "moves their faces to the nearest grid line, so their size (and a burner's "
         "HRR) changes: adjust their XB or choose another factor."
     ]
+
+
+def _off_grid_objects(records: list[NamelistRecord]) -> dict[tuple[str, Box], str]:
+    """OBST and VENT off the grid, keyed by group and box (lines may move)."""
+    meshes = build_domain(records).meshes
+    found: dict[tuple[str, Box], str] = {}
+    for record in records:
+        values = record.numbers("XB", 6) if record.group in ("OBST", "VENT") else None
+        if values is None or "MULT_ID" in record.params:
+            continue
+        box = normalise_box(values)
+        if any(_misses_grid(box, mesh.xb, mesh.ijk) for mesh in meshes):
+            found[(record.group, box)] = f"&{record.group} line {record.line}"
+    return found
 
 
 def _misses_grid(box: Box, mesh: Box, cells: tuple[int, int, int]) -> bool:
@@ -194,16 +220,26 @@ def _misses_grid(box: Box, mesh: Box, cells: tuple[int, int, int]) -> bool:
     return False
 
 
-def _scaled(count: float, factor: float, line: int) -> int:
-    scaled = count * factor
+def _scaled(count: float, factor: float, line: int, all_counts: list[int]) -> int:
+    scaled = count / factor
     rounded = round(scaled)
     if rounded < 1 or not math.isclose(scaled, rounded, abs_tol=1e-6):
         raise VariantError(
-            f"&MESH line {line}: {count:g} cells times {factor:g} is {scaled:g}, not "
-            "a whole number; choose a factor that gives whole cell counts, or "
-            "change IJK with changes."
+            f"&MESH line {line}: {count:g} cells / {factor:g} is {scaled:g}, not a "
+            f"whole number. Factors that work for every mesh: {_working(all_counts)}; "
+            "or set IJK through changes."
         )
     return rounded
+
+
+def _working(counts: list[int]) -> str:
+    """Cell size factors that keep every count whole, finest first."""
+    finer = ["0.5", "0.333", "0.25"]
+    divisor = math.gcd(*counts)
+    coarser = [str(value) for value in range(2, 6) if divisor % value == 0]
+    return ", ".join(finer + coarser) + (
+        "" if coarser else " (none coarser: some counts have no common divisor)"
+    )
 
 
 def _is_smooth(count: int) -> bool:

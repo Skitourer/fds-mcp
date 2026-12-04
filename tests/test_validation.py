@@ -149,6 +149,9 @@ def test_resolution_levels(write_fds: WriteFds) -> None:
     resolution = _issue(report, "resolution")
     assert resolution["level"] == "warning"
     assert "below 4" in str(resolution["message"])
+    assert "mesh too coarse for this fire: use cells of at most" in str(
+        resolution["message"]
+    )
     assert resolution["line"] == 4
 
 

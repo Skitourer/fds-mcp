@@ -285,7 +285,7 @@ def test_create_variant(call: Call, workspace: Path) -> None:
             },
             {"group": "OBST", "parameter": "SURF_ID", "value": "INERT", "line": 8},
         ],
-        refine_mesh=2,
+        cell_size_factor=0.5,
     )
     assert variant["chid"] == "room_fine" and variant["source"] == "study/room.fds"
     assert variant["changes"][1] == "set HRRPUA=1000 in &SURF ID 'BURNER' (line 5)"

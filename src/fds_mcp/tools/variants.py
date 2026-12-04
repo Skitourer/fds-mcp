@@ -23,7 +23,7 @@ def register_variant_tools(
         source: str,
         path: str,
         changes: list[Change] | None = None,
-        refine_mesh: float | None = None,
+        cell_size_factor: float | None = None,
         overwrite: bool = False,
     ) -> dict[str, object]:
         """Copy an input file under a new name with some parameters changed, then validate it.
@@ -44,14 +44,14 @@ def register_variant_tools(
                 string or list of numbers; null removes the parameter), and to
                 pick one record among several of the group, `record_id` (its ID)
                 or `line` (where it starts in the source, as fds_read_input shows).
-            refine_mesh: factor applied to the cell counts (IJK) of every mesh
-                after the changes: 2 halves the cell size, 0.5 doubles it; each
-                count must stay a whole number.
+            cell_size_factor: multiplies the cell size of every mesh, after the
+                changes: 0.5 for a mesh twice as fine (8 times the cells), 2 for
+                a mesh twice as coarse. The cell counts (IJK) must stay whole.
             overwrite: true to replace an existing file (kept as NAME.fds.bak).
 
         Returns:
             `path`, `chid`, `changes` (what was done, with lines), `cells_before`
-            and `cells_after` (whole domain), `notes` (cost of a refinement,
+            and `cells_after` (whole domain), `notes` (cost of a new cell size,
             unusual cell counts, obstructions and vents off the new grid),
             `backup` and `validation`.
         """
@@ -65,7 +65,7 @@ def register_variant_tools(
         chid = chid_of(target)
         try:
             variant = make_variant(
-                read_input_text(origin), chid, list(changes or []), refine_mesh
+                read_input_text(origin), chid, list(changes or []), cell_size_factor
             )
             backup = write_input(target, variant.text, overwrite)
         except (VariantError, FilesError) as error:

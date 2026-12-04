@@ -10,8 +10,8 @@
   centre, côté, HRR maximal et croissance du brûleur, combustible, taux de suies et de
   CO, ouvertures dans les murs, capteurs, slices, maillages) et écrit le fichier. Le
   module pur `casebuilder.py` choisit des nombres de mailles faits des facteurs 2, 3
-  et 5 (solveur de pression de FDS), découpe le local selon x, cale le brûleur sur les
-  lignes de la grille et calcule HRRPUA à partir de la surface calée, et traduit la
+  et 5 (solveur de pression de FDS), découpe le local selon x, cale le brûleur et les
+  ouvertures sur les lignes de la grille et calcule HRRPUA à partir de la surface calée, et traduit la
   croissance t² en `TAU_Q` négatif avec les coefficients NFPA 92 / SFPE ; les
   ajustements sont listés dans `notes`.
 - Conséquences : le client remplit des champs, le serveur garantit un fichier

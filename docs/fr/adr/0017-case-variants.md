@@ -8,14 +8,19 @@
   écraseraient alors celles du cas d'origine dans le même dossier.
 - Décision : `fds_create_variant` copie un fichier d'entrée sous un nouveau nom, fixe
   `&HEAD CHID` à ce nom, applique une liste de modifications d'un paramètre chacune
-  avec la même édition textuelle que `fds_edit_input`, puis multiplie l'`IJK` de
-  chaque `&MESH` par `refine_mesh`. Le module pur `variants.py` refuse une
-  modification du CHID, un facteur hors de 0,1 à 8 et des nombres de mailles qui ne
-  resteraient pas entiers ; il indique les mailles avant et après, les nombres de
-  mailles ayant d'autres facteurs que 2, 3 et 5, et le coût attendu (mailles × facteur³,
-  pas de temps ÷ facteur, soit environ facteur⁴ fois plus long), et liste les
-  obstructions et évents qui ne tombent plus sur la nouvelle grille (FDS déplacerait
-  leurs faces, ce qui change leur taille et le HRR d'un brûleur).
+  avec la même édition textuelle que `fds_edit_input`, puis divise l'`IJK` de chaque
+  `&MESH` par `cell_size_factor`, le multiplicateur de la taille des mailles (0,5 :
+  deux fois plus fin). Le paramètre nomme la taille des mailles parce que les modèles
+  disent « deux fois plus fin » en pensant aux mailles : une première version avec un
+  multiplicateur du nombre de mailles (`refine_mesh`) a reçu 0,5 pour « deux fois plus
+  fin » de Mistral Small 3.2. Le module pur `variants.py` refuse une modification du
+  CHID, un facteur hors de 0,125 à 10 et des nombres de mailles qui ne resteraient
+  pas entiers (l'erreur liste les facteurs possibles) ; 0,333 vaut un tiers. Il
+  indique les mailles avant et après, les nombres de mailles ayant d'autres facteurs
+  que 2, 3 et 5, le coût attendu (mailles ÷ facteur³, pas de temps × facteur, soit
+  environ facteur⁻⁴ fois plus long), et les obstructions et évents qui étaient sur la
+  grille et n'y tombent plus (FDS déplacerait leurs faces, ce qui change leur taille
+  et le HRR d'un brûleur).
 - Conséquences : un appel par variante, commentaires et mise en page conservés ; les
   variantes passent ensuite par la file d'attente (ADR 0014) et `fds_compare_results`.
   Obstructions, évents et brûleurs gardent leurs coordonnées : le client ajuste ceux

@@ -7,13 +7,17 @@
   CHID, so the variant's outputs would overwrite the source's in the same folder.
 - Decision: `fds_create_variant` copies an input file under a new name, sets
   `&HEAD CHID` to that name, applies a list of single-parameter changes with the same
-  textual edit as `fds_edit_input`, then multiplies the `IJK` of every `&MESH` by
-  `refine_mesh`. The pure module `variants.py` refuses a change to the CHID, a factor
-  outside 0.1 to 8, and cell counts that would not stay whole; it reports the cells
-  before and after, cell counts with factors other than 2, 3 and 5, and the expected
-  cost (cells × factor³, time step ÷ factor, so about factor⁴ times as long), and
-  lists the obstructions and vents that fall off the new grid (FDS would move their
-  faces, changing their size and a burner's HRR).
+  textual edit as `fds_edit_input`, then divides the `IJK` of every `&MESH` by
+  `cell_size_factor`, the multiplier of the cell size (0.5: twice as fine). The
+  parameter names the cell size because models say "twice as fine" and think of the
+  cells: a first version with a multiplier of cell counts (`refine_mesh`) was given
+  0.5 for "twice as fine" by Mistral Small 3.2. The pure module `variants.py` refuses a
+  change to the CHID, a factor outside 0.125 to 10, and cell counts that would not
+  stay whole (the error lists the factors that work); 0.333 means a third. It reports
+  the cells before and after, cell counts with factors other than 2, 3 and 5, the
+  expected cost (cells ÷ factor³, time step × factor, so about factor⁻⁴ times as
+  long), and the obstructions and vents that were on the grid and fall off the new
+  one (FDS would move their faces, changing their size and a burner's HRR).
 - Consequences: one call per variant, comments and layout kept; the variants then go
   through the run queue (ADR 0014) and `fds_compare_results`. Obstructions, vents and
   burners keep their coordinates: the client adjusts those reported off the grid.
