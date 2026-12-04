@@ -23,6 +23,7 @@ from typing import IO
 from .geometry import Domain, build_domain
 from .outfile import MAX_MESSAGES, OutStatus, parse_out_file
 from .parser import NamelistRecord, parse_file
+from .summary import DEFAULT_T_END
 
 LOG_SUFFIX = ".log"
 FINAL_STATES = ("completed", "stopped by user", "failed")
@@ -184,6 +185,16 @@ def build_command(
     return command
 
 
+def input_end_time(records: list[NamelistRecord]) -> float:
+    """T_END of &TIME, or the FDS default."""
+    for record in records:
+        if record.group == "TIME":
+            value = record.number("T_END")
+            if value is not None:
+                return value
+    return DEFAULT_T_END
+
+
 def log_errors(text: str) -> list[str]:
     """ERROR lines of the run log (FDS writes set-up errors only there)."""
     errors = [
@@ -290,13 +301,16 @@ class JobManager:
 
     def status(self, input_file: Path) -> tuple[Case, RunStatus]:
         """State of the run of this input file, tracked or not."""
-        case, _ = self.load_case(input_file)
+        case, records = self.load_case(input_file)
         job = self.jobs.get(input_file)
         # Poll before reading the files: FDS writes its final CHID.out message just
         # before it exits, so an ended process always comes with its final files.
         exit_code = job.process.poll() if job is not None else None
         out_file = case.output(".out")
         out = parse_out_file(out_file) if out_file.is_file() else None
+        if out is not None and out.end_time_s is None:
+            # A restart does not print the end time in CHID.out.
+            out.end_time_s = input_end_time(records)
         log_file = case.output(LOG_SUFFIX)
         log_text = (
             log_file.read_text(encoding="utf-8", errors="replace")
