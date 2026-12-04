@@ -19,6 +19,8 @@ Typical sequence for an FDS input file (`.fds`):
    mesh sensitivity study (same case, cells halved) or design variants.
 6. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,
    maximum and mean over time of one plane, e.g. temperature or visibility.
+   With `point`, the value over time at one place, e.g. visibility at head height on
+   an escape route, and with `threshold` when it first drops below a tenability limit.
 
 Issue levels: `error` = must be fixed before running; `warning` = probably a mistake;
 `info` = worth knowing.

@@ -266,6 +266,40 @@ def test_read_slice(call: Call, tmp_path: Path) -> None:
         call("fds_read_slice", directory=str(tmp_path), chid="../x")
 
 
+def test_read_slice_at_a_point(call: Call) -> None:
+    report = call(
+        "fds_read_slice",
+        directory=str(SLICES_DIR),
+        chid="slices",
+        slice_number=2,
+        point=[0.85, 0.35, 0.65],
+        threshold=20.5,
+    )
+    assert report["used_point"] == [0.85, 0.35, 0.65]
+    assert report["threshold"]["first_crossing_s"] is not None
+    assert report["directory"]
+    with pytest.raises(ToolError, match="point needs a slice"):
+        call(
+            "fds_read_slice", directory=str(SLICES_DIR), chid="slices", point=[0, 0, 0]
+        )
+    with pytest.raises(ToolError, match="threshold applies to a point"):
+        call(
+            "fds_read_slice",
+            directory=str(SLICES_DIR),
+            chid="slices",
+            slice_number=2,
+            threshold=20.5,
+        )
+    with pytest.raises(ToolError, match="outside slice 2"):
+        call(
+            "fds_read_slice",
+            directory=str(SLICES_DIR),
+            chid="slices",
+            slice_number=2,
+            point=[0.5, 3.0, 0.65],
+        )
+
+
 def test_guide_tool_and_resources(call: Call, server: MCPServer) -> None:
     guide = call("fds_get_guide", topic="mesh_resolution")
     assert "D*/dx" in guide["content"]

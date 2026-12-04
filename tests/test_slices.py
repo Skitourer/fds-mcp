@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import shutil
 import struct
 from collections.abc import Callable
@@ -14,6 +15,7 @@ from fds_mcp.slices import (
     list_slices,
     parse_smv,
     read_slice,
+    read_slice_point,
     slice_location,
 )
 
@@ -167,3 +169,61 @@ def test_three_dimensional_slice_location() -> None:
     index = parse_smv(SLICES_DIR / "slices.smv")
     volume = replace(index.slices[0], bounds=(0, 10, 0, 8, 0, 8))
     assert slice_location(volume, index) == "volume"
+
+
+def test_value_at_a_point_matches_the_plane_extreme() -> None:
+    plane: Any = read_slice(SLICES_DIR, "slices", 2)
+    report: Any = read_slice_point(SLICES_DIR, "slices", 2, [0.85, 0.35, 0.65])
+    assert report["used_point"] == [0.85, 0.35, 0.65]
+    assert report["distance_m"] == pytest.approx(0.0)
+    assert report["mesh"] == 1
+    assert report["statistics"]["max"] == pytest.approx(plane["max"]["value"])
+    assert report["statistics"]["time_of_max"] == pytest.approx(plane["max"]["time"])
+    assert [row[0] for row in report["points"]] == pytest.approx(TIMES)
+    assert "note" not in report
+
+
+def test_point_snaps_to_the_nearest_slice_point_and_onto_the_plane() -> None:
+    report: Any = read_slice_point(
+        SLICES_DIR, "slices", 2, [1.32, 0.31, 0.2], max_times=3
+    )
+    # Second mesh (x from 1 to 2), cell centres every 0.1 m; z projected onto 0.65.
+    assert report["mesh"] == 2
+    assert report["used_point"] == [1.35, 0.35, 0.65]
+    assert report["distance_m"] == pytest.approx(math.hypot(0.03, 0.04))
+    assert "projected onto the plane z = 0.65 m" in report["note"]
+    assert len(report["points"]) == 3
+    assert report["points"][-1][0] == pytest.approx(1.0)
+
+
+def test_threshold_at_a_point() -> None:
+    report: Any = read_slice_point(
+        SLICES_DIR, "slices", 2, [0.85, 0.35, 0.65], threshold=20.5
+    )
+    crossing = report["threshold"]
+    assert crossing["crossing"] == "above"
+    assert 0.0 < crossing["first_crossing_s"] <= 1.0
+    never: Any = read_slice_point(
+        SLICES_DIR, "slices", 2, [0.85, 0.35, 0.65], threshold=1e6
+    )
+    assert never["threshold"]["first_crossing_s"] is None
+
+
+def test_point_outside_the_slice() -> None:
+    with pytest.raises(SliceError, match=r"outside slice 2 .*y from 0\.05 to 0\.75"):
+        read_slice_point(SLICES_DIR, "slices", 2, [0.5, 3.0, 0.65])
+    with pytest.raises(SliceError, match="three finite numbers"):
+        read_slice_point(SLICES_DIR, "slices", 2, [0.5, 0.3])
+    with pytest.raises(SliceError, match="slice 9 does not exist"):
+        read_slice_point(SLICES_DIR, "slices", 9, [0.5, 0.3, 0.65])
+
+
+def test_point_with_an_empty_window_or_an_invalid_threshold() -> None:
+    empty: Any = read_slice_point(
+        SLICES_DIR, "slices", 2, [0.85, 0.35, 0.65], t_start=50.0
+    )
+    assert empty["statistics"] is None and empty["points"] == []
+    with pytest.raises(SliceError, match="threshold must be a finite number"):
+        read_slice_point(
+            SLICES_DIR, "slices", 2, [0.85, 0.35, 0.65], threshold=math.nan
+        )

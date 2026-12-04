@@ -25,7 +25,7 @@ from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
 from fds_mcp.runner import JobManager, start_failure
 from fds_mcp.server import build_server
-from fds_mcp.slices import list_slices, read_slice
+from fds_mcp.slices import list_slices, read_slice, read_slice_point
 from fds_mcp.validation import validate_file
 
 from .conftest import DATA_DIR
@@ -171,6 +171,9 @@ def test_slices_written_by_fds_are_read(fds_executable: str, tmp_path: Path) -> 
     assert report["points_per_time"] == 198
     assert report["times_in_window"] > 1
     assert report["max"]["value"] > 100
+    at_point: Any = read_slice_point(tmp_path, "slices", 1, report["max"]["location"])
+    assert at_point["distance_m"] == 0
+    assert at_point["statistics"]["max"] == report["max"]["value"]
 
 
 def _tool(server: MCPServer, name: str, **arguments: object) -> dict[str, Any]:
