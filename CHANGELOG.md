@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+
+### Features
+
+* fds_compare_results compares one result column across runs ([#37](https://github.com/Skitourer/fds-mcp-server/issues/37)) ([d84d3e1](https://github.com/Skitourer/fds-mcp-server/commit/d84d3e13f83f2b36c5967175830919f41cff9d73)), closes [#36](https://github.com/Skitourer/fds-mcp-server/issues/36)
+
 ## [0.6.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.5.1...v0.6.0) (2026-12-04)
 
 
