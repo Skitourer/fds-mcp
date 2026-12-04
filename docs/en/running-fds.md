@@ -38,6 +38,10 @@ A `CHID.stop` left by an earlier stop is removed (FDS refuses to start with it).
   output to `CHID.log`. It keeps running if the client closes the server.
 - `fds_get_status` combines the process state, `CHID.out` and `CHID.log`: FDS 6.11
   reports input errors only on its console and exits with code 0.
+- `remaining_wall_s` estimates the wall-clock time left: the median speed of the last
+  intervals of `CHID_steps.csv` (simulated seconds per second), so a pause or a
+  restart does not skew it; null when the run is not going or FDS has not written
+  enough rows.
 - The `job_id` is the path of the input file: after a server restart, or for a run
   started by hand, `fds_get_status` rebuilds the state from the files.
 - `fds_stop_simulation` creates `CHID.stop`; FDS checks it at each time step, writes its

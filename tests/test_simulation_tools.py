@@ -189,3 +189,22 @@ def test_restart_through_the_tools(
     _call(server, "fds_run_simulation", path="run.fds", restart=False, t_end=0.5)
     assert "RESTART" not in case.read_text()
     assert _wait(server, "run.fds")["state"] == "completed"
+
+
+def test_remaining_time_while_running(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 0.1 s simulated every 0.02 s of wall time: about 5 s simulated per second.
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.02")
+    (tmp_path / "run.fds").write_text(CASE.replace("T_END=1.", "T_END=600."))
+    server = _server(tmp_path)
+    _call(server, "fds_run_simulation", path="run.fds")
+    deadline = time.monotonic() + WAIT_S
+    while (status := _call(server, "fds_get_status", job_id="run.fds"))[
+        "remaining_wall_s"
+    ] is None:
+        assert time.monotonic() < deadline, status
+        time.sleep(0.05)
+    assert 30 < status["remaining_wall_s"] < 600
+    _call(server, "fds_stop_simulation", job_id="run.fds")
+    assert _wait(server, "run.fds")["remaining_wall_s"] is None

@@ -206,7 +206,11 @@ def test_tools_stop_a_simulation(fds_executable: str, tmp_path: Path) -> None:
     _case(tmp_path, "tool_stop", t_end=600)
     server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
     _tool(server, "fds_run_simulation", path="tool_stop.fds")
-    _status_until(server, "tool_stop.fds", lambda s: s["time_step"] is not None)
+    running = _status_until(
+        server, "tool_stop.fds", lambda s: s["remaining_wall_s"] is not None
+    )
+    # FDS writes CHID_steps.csv as it goes: the estimate comes from its real format.
+    assert running["state"] == "running" and running["remaining_wall_s"] > 0
     assert _tool(server, "fds_stop_simulation", job_id="tool_stop.fds")[
         "stop_requested"
     ]

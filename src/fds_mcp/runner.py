@@ -25,6 +25,7 @@ from .geometry import Domain, build_domain
 from .inputedit import InputEditError, remove_parameter, set_parameter
 from .outfile import MAX_MESSAGES, OutStatus, parse_out_file
 from .parser import NamelistRecord, parse_file
+from .steps import read_recent_steps, remaining_wall_time
 from .summary import DEFAULT_T_END
 
 LOG_SUFFIX = ".log"
@@ -93,6 +94,7 @@ class RunStatus:
     elapsed_s: float | None = None
     out: OutStatus | None = None
     errors: list[str] = field(default_factory=lambda: [])
+    remaining_wall_s: float | None = None
 
 
 def case_chid(records: list[NamelistRecord], input_file: Path) -> str:
@@ -419,10 +421,24 @@ class JobManager:
         errors += log_errors(log_text)
         if job is None:
             state = combine_state(out, errors, None)
-            return case, RunStatus(state, tracked=False, out=out, errors=errors)
+            return case, RunStatus(
+                state,
+                tracked=False,
+                out=out,
+                errors=errors,
+                remaining_wall_s=_remaining(case, out, state),
+            )
         state = combine_state(out, errors, exit_code is None)
         elapsed = time.monotonic() - job.started
-        return case, RunStatus(state, True, exit_code, elapsed, out, errors)
+        return case, RunStatus(
+            state,
+            True,
+            exit_code,
+            elapsed,
+            out,
+            errors,
+            remaining_wall_s=_remaining(case, out, state),
+        )
 
     def request_stop(self, input_file: Path) -> tuple[Case, str]:
         """Create CHID.stop when the run is going; return the state found."""
@@ -471,6 +487,14 @@ class JobManager:
                 "FDS_MPIEXEC before starting the server."
             )
         return (found,)
+
+
+def _remaining(case: Case, out: OutStatus | None, state: str) -> float | None:
+    """Wall-clock seconds left at the recent speed (CHID_steps.csv), while running."""
+    if state != "running" or out is None:
+        return None
+    rows = read_recent_steps(case.output("_steps.csv"))
+    return remaining_wall_time(rows, out.simulated_time_s, out.end_time_s)
 
 
 def file_signature(path: Path) -> tuple[int, int] | None:

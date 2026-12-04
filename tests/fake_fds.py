@@ -6,8 +6,9 @@ parsed by fds_mcp.outfile, 0.1 s of simulated time per step, and honours ``CHID.
 exit code 0 and no CHID.out, like FDS 6.11.2), ``crash`` (exit code 3 mid-run) or
 ``missing_library`` (the Linux loader message and exit code 127, before any output).
 ``FAKE_FDS_STEP_S``: wall-clock seconds per step (default 0.01).
-A stop writes ``CHID_1.restart``; with ``RESTART=T`` in the input, the run goes on from
-it and is appended to ``CHID.out`` after a short header, as FDS 6.11.2 does.
+Each step adds a ``CHID_steps.csv`` row. A stop writes ``CHID_1.restart``; with
+``RESTART=T`` in the input, the run goes on from it and is appended to ``CHID.out``
+(after a short header) and ``CHID_steps.csv``, as FDS 6.11.2 does.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import os
 import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import TextIO
 
@@ -47,6 +49,8 @@ def main(arguments: list[str]) -> int:
     print(f"token visible: {'FDS_MCP_TOKEN' in os.environ}")
     restart = re.search(r"RESTART\s*=\s*\.?T", text, re.IGNORECASE) is not None
     step = int(Path(f"{chid}_1.restart").read_text(encoding="utf-8")) if restart else 0
+    if not restart:
+        Path(f"{chid}_steps.csv").unlink(missing_ok=True)
     with Path(f"{chid}.out").open("a" if restart else "w", encoding="utf-8") as out:
         out.write(
             "\n Fire Dynamics Simulator\n\n"
@@ -63,6 +67,18 @@ def main(arguments: list[str]) -> int:
         return _steps(out, chid, t_end, mode, step)
 
 
+def _write_step(chid: str, step: int) -> None:
+    """One CHID_steps.csv row in the FDS 6.11 format (header on the first step)."""
+    path = Path(f"{chid}_steps.csv")
+    with path.open("a" if path.exists() else "w", encoding="utf-8") as steps:
+        if steps.tell() == 0:
+            steps.write(
+                ",,s,s,s\nTime Step,Wall Time,Step Size,Simulation Time,CPU Time\n"
+            )
+        wall = datetime.now().astimezone().isoformat(timespec="milliseconds")
+        steps.write(f"{step:8d},{wall}, 0.100E+00, {step * STEP_S:9.5f}, 0.1E+01\n")
+
+
 def _steps(out: TextIO, chid: str, t_end: float, mode: str, step: int) -> int:
     while step * STEP_S < t_end - 1e-9:
         step += 1
@@ -71,6 +87,7 @@ def _steps(out: TextIO, chid: str, t_end: float, mode: str, step: int) -> int:
             f"Step Size: 0.100E+00 s\n"
         )
         out.flush()
+        _write_step(chid, step)
         time.sleep(float(os.environ.get("FAKE_FDS_STEP_S", "0.01")))
         if mode == "crash" and step == 3:
             return 3

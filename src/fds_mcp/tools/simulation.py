@@ -137,8 +137,10 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         Returns:
             `state` ("running", "completed", "stopped by user", "failed" or "not
             started"), simulated time and T_END in s, `progress` (0 to 1), time
-            step, step size, maximum CFL, `errors` and `warnings` from CHID.out and
-            the FDS console log, and `message` with the next step.
+            step, step size, maximum CFL, `remaining_wall_s` (estimated wall-clock
+            seconds left at the recent speed, from CHID_steps.csv; null when not
+            running or unknown), `errors` and `warnings` from CHID.out and the FDS
+            console log, and `message` with the next step.
         """
         source = paths.input_file(job_id)
         case, status = _status(manager, source)
@@ -212,6 +214,9 @@ def _status_report(
         "step_size_s": out.step_size_s if out else None,
         "max_cfl": out.max_cfl if out else None,
         "wall_clock_s": out.wall_clock_s if out else None,
+        "remaining_wall_s": round(status.remaining_wall_s)
+        if status.remaining_wall_s is not None
+        else None,
         "errors": list(dict.fromkeys(errors))[:MAX_LISTED_ERRORS],
         "warnings": (out.warnings if out else [])[:MAX_LISTED_ERRORS],
         "message": NEXT_STEP[status.state],
