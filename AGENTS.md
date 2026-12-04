@@ -303,6 +303,7 @@ src/fds_mcp/
   validation.py  fds_validate_input checks (pure)
   summary.py     fds_summarize_input (pure)
   results.py     FDS CSV reader (fds_read_results)
+  hrrcheck.py    obtained HRR against the prescribed HRR (hrr_check)
   comparison.py  one column of several runs aligned (fds_compare_results)
   slices.py      CHID.smv index and .sf slice reader (fds_read_slice)
   outfile.py     CHID.out parser (for fds_get_status)

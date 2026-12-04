@@ -12,6 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from ..hrrcheck import check_case
 from ..parser import FDSParseError
 from ..runner import LOG_SUFFIX, Case, JobManager, LaunchError, RunStatus
 from ..validation import validate_file
@@ -140,7 +141,9 @@ def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             step, step size, maximum CFL, `remaining_wall_s` (estimated wall-clock
             seconds left at the recent speed, from CHID_steps.csv; null when not
             running or unknown), `errors` and `warnings` from CHID.out and the FDS
-            console log, and `message` with the next step.
+            console log, and `message` with the next step. A completed or
+            stopped run also gets `hrr_check`: the HRR obtained compared with the
+            prescribed one, as in fds_read_results.
         """
         source = paths.input_file(job_id)
         case, status = _status(manager, source)
@@ -221,6 +224,9 @@ def _status_report(
         "warnings": (out.warnings if out else [])[:MAX_LISTED_ERRORS],
         "message": NEXT_STEP[status.state],
     }
+    hrr_file = case.output("_hrr.csv")
+    if status.state in ("completed", "stopped by user") and hrr_file.is_file():
+        report["hrr_check"] = check_case(source, hrr_file)
     log_file = case.output(LOG_SUFFIX)
     if log_file.is_file():
         report["log"] = paths.display(log_file)

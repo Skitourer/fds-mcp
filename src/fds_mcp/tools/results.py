@@ -7,6 +7,7 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from ..hrrcheck import check_case, find_input
 from ..results import (
     DEFAULT_MAX_POINTS,
     DEFAULT_PREVIEW_ROWS,
@@ -50,6 +51,13 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         lists every column of the selected files (set `file`), earliest first,
         then those that never cross.
 
+        The overview also gives `hrr_check`: the HRR obtained compared with the one
+        the input file prescribes (HRRPUA x burner area, RAMP_Q or TAU_Q) once the
+        prescribed HRR passes half its peak, with `ratio`, `verdict` ("as
+        prescribed", "below" or "above", 10 % tolerance) and a `message` on what to
+        check, e.g. an under-ventilated fire; or `comparable` false and `reason`
+        (pyrolysis, spreading fire, input file not found).
+
         Args:
             directory: folder holding the outputs (usually the folder of the .fds
                 file), absolute or relative to the server workspace.
@@ -86,5 +94,8 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             )
         except ResultsError as error:
             raise ToolError(str(error)) from error
+        hrr_file = folder / f"{chid}_hrr.csv"
+        if "files" in report and file != "devc" and hrr_file.is_file():
+            report["hrr_check"] = check_case(find_input(folder, chid), hrr_file)
         report["directory"] = paths.display(folder)
         return report

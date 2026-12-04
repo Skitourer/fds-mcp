@@ -1,0 +1,10 @@
+&HEAD CHID='sealed_burner', TITLE='200 kW burner in a sealed box: runs out of oxygen' /
+&MESH IJK=10,10,10, XB=0,1,0,1,0,1 /
+&TIME T_END=40. /
+&DUMP DT_HRR=0.25 /
+&REAC FUEL='PROPANE' /
+&SURF ID='BURNER', HRRPUA=5000. /
+&VENT XB=0.4,0.6,0.4,0.6,0,0, SURF_ID='BURNER' /
+&DEVC ID='T1', XYZ=0.5,0.5,0.8, QUANTITY='TEMPERATURE' /
+&SLCF PBY=0.5, QUANTITY='TEMPERATURE' /
+&TAIL /
