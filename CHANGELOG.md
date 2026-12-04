@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/Skitourer/fds-mcp-server/compare/v0.14.0...v0.14.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* offer only fuels FDS accepts in fds_build_case ([#62](https://github.com/Skitourer/fds-mcp-server/issues/62)) ([05623bb](https://github.com/Skitourer/fds-mcp-server/commit/05623bb81fafc1a6fbbd5222081d677d89ff8151))
+
 ## [0.14.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.13.0...v0.14.0) (2026-12-04)
 
 
