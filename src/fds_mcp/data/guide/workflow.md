@@ -14,7 +14,9 @@ Typical sequence for an FDS input file (`.fds`):
 4. `fds_read_results` — heat release rate (`CHID_hrr.csv`) and device time series
    (`CHID_devc.csv`); ask for one column over a time window for details, or give a
    `threshold` to get the first time each device crosses a tenability limit.
-5. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,
+5. `fds_compare_results` — the same column (HRR or a device) of 2 to 4 runs, e.g. a
+   mesh sensitivity study (same case, cells halved) or design variants.
+6. `fds_read_slice` — planes of a quantity (`&SLCF`): list them, then get the minimum,
    maximum and mean over time of one plane, e.g. temperature or visibility.
 
 Issue levels: `error` = must be fixed before running; `warning` = probably a mistake;

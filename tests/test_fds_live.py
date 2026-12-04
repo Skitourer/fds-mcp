@@ -230,3 +230,32 @@ def test_runner_reports_setup_errors_from_the_log(
     _, status = manager.status(case)
     assert status.state == "failed"
     assert status.errors[0].startswith("ERROR(812): VENT 1 SURF_ID NOPE not found.")
+
+
+def test_tools_compare_a_mesh_sensitivity_pair(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    coarse = _case(tmp_path, "coarse")
+    fine = _case(tmp_path, "fine")
+    fine.write_text(
+        fine.read_text(encoding="utf-8").replace("IJK=10,10,10", "IJK=20,20,20"),
+        encoding="utf-8",
+    )
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    for case in (coarse, fine):
+        # One run at a time (FDS_MCP_MAX_JOBS defaults to 1).
+        _tool(server, "fds_run_simulation", path=case.name)
+        done = _status_until(server, case.name, lambda s: s["state"] != "running")
+        assert done["state"] == "completed", done
+    report = _tool(
+        server,
+        "fds_compare_results",
+        inputs=["coarse.fds", "fine.fds"],
+        column="HRR",
+        threshold=1.0,
+    )
+    assert report["compared_range_s"][1] == pytest.approx(1.0)
+    reference, other = report["runs"]
+    assert reference["max"] > 0 and other["max"] > 0
+    assert other["difference"]["max_abs"] >= 0
+    assert reference["first_crossing_s"] is not None

@@ -6,7 +6,8 @@ sont absolus ou relatifs au
 [dossier de travail](install.md#options-et-variables-denvironnement) du serveur.
 
 Ordre habituel : `fds_validate_input` → `fds_summarize_input` → `fds_run_simulation` →
-`fds_get_status` jusqu'à la fin du calcul → `fds_read_results` et `fds_read_slice`.
+`fds_get_status` jusqu'à la fin du calcul → `fds_read_results` et `fds_read_slice` ;
+`fds_compare_results` pour comparer des calculs.
 
 ## Fichiers d'entrée
 
@@ -37,6 +38,7 @@ Détails et réglages : [Lancer FDS](running-fds.md).
 | Outil | Rôle |
 |---|---|
 | `fds_read_results(directory, chid, file, column, t_start, t_end, threshold, crossing, …)` | `file` = `all`/`hrr`/`devc` : colonnes, unités, min/max/instant du max/valeur finale, aperçu borné ; avec `column`, une série sur une plage de temps, sous-échantillonnée. Avec `threshold` et `crossing` (`above`/`below`) : premier instant où chaque colonne franchit le seuil, interpolé à partir de toutes les lignes (critères de tenabilité, [ADR 0010](adr/0010-threshold-crossings-in-read-results.md)). |
+| `fds_compare_results(inputs, column, t_start, t_end, threshold, crossing, max_points)` | Une colonne (HRR ou un ID de DEVC) de 2 à 4 calculs donnés par leurs fichiers `.fds`, référence en premier : les autres sont interpolés sur les instants de la référence, sur la plage de temps commune. Par calcul max, instant du max, valeur finale, franchissement de seuil optionnel ; pour chaque autre calcul écart absolu maximal et moyen et écart maximal rapporté au pic de la référence ; points alignés bornés. Pour les études de sensibilité au maillage et les variantes ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times)` | Sans `slice_number` : les slices structurées (`&SLCF`) du cas, numérotées, avec grandeur, unité et plan (`y = 0.4 m`). Avec un numéro : minimum, maximum et moyenne de ce plan sur tous les maillages à chaque instant de sortie (liste bornée), extrêmes globaux avec instant et position. Lit directement `CHID.smv` et `CHID_*.sf`. |
 
 ## Guide

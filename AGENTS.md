@@ -303,6 +303,7 @@ src/fds_mcp/
   validation.py  fds_validate_input checks (pure)
   summary.py     fds_summarize_input (pure)
   results.py     FDS CSV reader (fds_read_results)
+  comparison.py  one column of several runs aligned (fds_compare_results)
   slices.py      CHID.smv index and .sf slice reader (fds_read_slice)
   outfile.py     CHID.out parser (for fds_get_status)
   runner.py      launch checks (pure) and JobManager (FDS processes, CHID.log, CHID.stop)

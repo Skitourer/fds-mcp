@@ -29,7 +29,7 @@ The PyPI distribution is **`fds-mcp-server`** (`fds-mcp` belongs to another proj
 
 ## Documentation
 
-**<https://skitourer.github.io/fds-mcp-server/>**: installation and clients, the eight
+**<https://skitourer.github.io/fds-mcp-server/>**: installation and clients, the
 `fds_` tools, running FDS, HTTP transport and its security model, architecture,
 contributing and design decisions (ADR).
 

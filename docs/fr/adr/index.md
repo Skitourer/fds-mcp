@@ -12,3 +12,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0008 – `MCPServer` sur le SDK `mcp` 2.x](0008-mcp-2x-mcpserver.md)
 - [ADR 0009 – Site de documentation avec Zensical, une construction par langue](0009-zensical-one-build-per-language.md)
 - [ADR 0010 – Franchissements de seuil dans `fds_read_results`](0010-threshold-crossings-in-read-results.md)
+- [ADR 0011 – Comparaison de calculs avec `fds_compare_results`](0011-comparing-runs.md)
