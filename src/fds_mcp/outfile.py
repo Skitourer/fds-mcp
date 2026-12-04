@@ -8,6 +8,9 @@ Formats follow Source/dump.f90 (``WRITE_DIAGNOSTICS``, ``INITIALIZE_DIAGNOSTIC_F
 * abridged lines (more than 32 meshes or ``SUPPRESS_DIAGNOSTICS``):
   ``Time Step:     100, Simulation Time:     12.34 s, Step Size: 0.123E-01 s, ...``;
 * final line ``STOP: FDS completed successfully (CHID: ...)`` or ``ERROR(...)...``.
+
+A restart (``&MISC RESTART=T``) appends a new run to the same file, after a short
+header without the domain or the end time (checked with FDS 6.11.2).
 """
 
 from __future__ import annotations
@@ -37,6 +40,9 @@ END_TIME = re.compile(rf"^\s*Simulation End Time \(s\)\s*({FLOAT})")
 TOTAL_CELLS = re.compile(r"^\s*Total Number of Grid Cells\s*(\d+)")
 MPI = re.compile(r"Number of MPI Processes:\s*(\d+)")
 OPENMP = re.compile(r"Number of OpenMP Threads:\s*(\d+)")
+BANNER = re.compile(r"^\s*Fire Dynamics Simulator\s*$")
+# Header fields a restart does not repeat; they still describe the case.
+CARRIED_OVER = ("title", "total_cells")
 WALL_CLOCK = re.compile(rf"Total Elapsed Wall Clock Time \(s\):\s*({FLOAT})")
 
 # Source/main.f90, END_FDS: the STOP messages that mean a normal end.
@@ -83,9 +89,34 @@ def parse_out_file(path: str | Path) -> OutStatus:
 
 
 def parse_out_text(text: str) -> OutStatus:
-    """Parse the content of a ``CHID.out`` file."""
+    """Parse the content of a ``CHID.out`` file; only its last run tells the state.
+
+    After a restart the end time is unknown here (the restart header omits it): the
+    caller takes it from the input file.
+    """
+    runs = _split_runs(text.splitlines())
+    status = _parse_lines(runs[-1])
+    if len(runs) > 1:
+        earlier = _parse_lines([line for run in runs[:-1] for line in run])
+        for name in CARRIED_OVER:
+            if getattr(status, name) is None:
+                setattr(status, name, getattr(earlier, name))
+    return status
+
+
+def _split_runs(lines: list[str]) -> list[list[str]]:
+    """Lines of each run, split at the FDS banner that starts every run."""
+    runs: list[list[str]] = [[]]
+    for line in lines:
+        if BANNER.match(line) and any(previous.strip() for previous in runs[-1]):
+            runs.append([])
+        runs[-1].append(line)
+    return runs
+
+
+def _parse_lines(lines: list[str]) -> OutStatus:
     status = OutStatus()
-    for line in text.splitlines():
+    for line in lines:
         _read_header(status, line)
         _read_progress(status, line)
         _read_messages(status, line)

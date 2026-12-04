@@ -91,3 +91,20 @@ def test_real_outputs_of_fds_6_11_2() -> None:
     assert running.state == "running"
     assert running.stop_message is None
     assert running.time_step == 40
+
+
+def test_restart_appends_a_run_to_the_out_file() -> None:
+    # &MISC RESTART=T appends a short header (no domain, no end time) and the new
+    # run to CHID.out: only that last run tells the state.
+    running = parse_out_file(OUT_DIR / "real_restart_running.out")
+    assert running.state == "running"
+    assert running.stop_message is None
+    assert running.time_step == 4200
+    assert running.simulated_time_s == pytest.approx(126.3481)
+    assert running.end_time_s is None and running.progress is None
+    assert (running.chid, running.total_cells) == ("rs", 1000)
+    assert running.title == "Tiny burner for integration tests"
+    finished = parse_out_file(OUT_DIR / "real_restarted.out")
+    assert finished.state == "completed"
+    assert finished.simulated_time_s == pytest.approx(130.0)
+    assert finished.errors == [] and finished.end_time_s is None

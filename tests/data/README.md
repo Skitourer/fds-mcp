@@ -11,8 +11,9 @@
 | `fds_runs/tiny.fds` | written for this project: 1000-cell burner case used by the tests that run FDS | – |
 | `fds_runs/slices.fds`, `slices/` | `slices.fds` written for this project (two meshes, a node slice, a cell-centred slice, a slice with an ID); `slices/` holds its real `CHID.smv` and `.sf` outputs, produced in `openbcl/fds:6.11.2`; the statistics in `test_slices.py` were checked against fdsreader 1.14.0 | FDS-6.11.2-0-g8e4c2c4 |
 | `out/real_*.out` | real outputs of `fds_runs/tiny.fds` (CHID `tiny`, and `tiny_stop` with `T_END=60` stopped by a `.stop` file; `real_running.out` is a copy taken during that run), produced in the Docker image `openbcl/fds:6.11.2` (see ADR 0005) | FDS-6.11.2-0-g8e4c2c4 |
+| `out/real_restarted.out`, `out/real_restart_running.out` | real output of `fds_runs/tiny.fds` (CHID `rs`, `T_END=600`) stopped by a `.stop` file, then restarted with `&MISC RESTART=.TRUE.` and `T_END=130`: FDS appends the second run to the same file; `real_restart_running.out` is its first lines up to the third time step of the restarted run. Produced with the Windows build of FDS 6.11.2 | FDS-6.11.2-0-g8e4c2c4 |
 
-Files are copied unmodified.
+Files are copied unmodified (except the truncation of `real_restart_running.out`).
 
 The `real_*.out` files carry the date of their run and no machine name or path.
 

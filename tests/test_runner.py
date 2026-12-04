@@ -375,3 +375,16 @@ def test_programs_found_on_the_path(
     manager = _manager(tmp_path, fds_command=())
     assert manager._fds() == ("/opt/fds",)  # pyright: ignore[reportPrivateUsage]
     assert manager._mpiexec(2) == ("/opt/mpiexec",)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_restarted_run_takes_its_end_time_from_the_input(tmp_path: Path) -> None:
+    case = _case(tmp_path, CASE.replace("T_END=1.", "T_END=130."))
+    out_dir = Path(__file__).parent / "data" / "out"
+    (tmp_path / "run.out").write_text(
+        (out_dir / "real_restart_running.out").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    status = _manager(tmp_path).status(case)[1]
+    assert status.state == "running"
+    assert status.out is not None and status.out.end_time_s == 130.0
+    assert status.out.progress == pytest.approx(126.3481 / 130)
