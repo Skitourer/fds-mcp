@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.15.0...v0.16.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* fds_create_variant's refine_mesh is replaced by cell_size_factor, its inverse.
+
+### Bug Fixes
+
+* make case and variant tools clearer for local Mistral models ([#68](https://github.com/Skitourer/fds-mcp-server/issues/68)) ([c56147b](https://github.com/Skitourer/fds-mcp-server/commit/c56147bcb6a772feb4cb7bc00d442ae592f8d410))
+
 ## [0.15.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.14.1...v0.15.0) (2026-12-04)
 
 
