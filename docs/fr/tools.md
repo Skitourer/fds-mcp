@@ -27,7 +27,7 @@ simple_test.fds: OK - 0 error(s), 0 warning(s), 1 info(s)
 
 | Outil | Rôle |
 |---|---|
-| `fds_run_simulation(path, mpi_processes, openmp_threads)` | Valide le fichier (refusé s'il contient des erreurs), puis lance FDS en arrière-plan dans le dossier du fichier et renvoie un `job_id` (le chemin du fichier). |
+| `fds_run_simulation(path, mpi_processes, openmp_threads, restart, t_end)` | Valide le fichier (refusé s'il contient des erreurs), puis lance FDS en arrière-plan dans le dossier du fichier et renvoie un `job_id` (le chemin du fichier). `restart=true` reprend un calcul arrêté à partir de ses fichiers de reprise, `t_end` fixe un nouveau temps de fin ; les deux modifient le fichier d'entrée ([Lancer FDS](running-fds.md#reprendre-un-calcul)). |
 | `fds_get_status(job_id)` | `running`, `completed`, `stopped by user`, `failed` ou `not started` ; temps simulé, avancement, pas de temps, CFL, lignes `ERROR`/`WARNING` de `CHID.out` et `CHID.log`. Suit aussi les calculs lancés hors du serveur. |
 | `fds_stop_simulation(job_id)` | Crée `CHID.stop` : FDS s'arrête proprement au pas de temps suivant et écrit un fichier de reprise. |
 

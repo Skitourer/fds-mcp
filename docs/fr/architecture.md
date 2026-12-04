@@ -26,6 +26,7 @@ flowchart LR
 | `results.py`, `slices.py` | Lecteur des CSV FDS ; index `CHID.smv` et lecteur des slices `.sf` ([ADR 0006](adr/0006-own-slice-reader.md)). |
 | `comparison.py` | Une colonne de plusieurs calculs alignée sur les instants de la référence ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `runner.py`, `outfile.py` | Contrôles avant lancement et processus FDS ; parseur de `CHID.out` ([ADR 0007](adr/0007-running-fds-from-the-server.md)). |
+| `inputedit.py` | Fixe ou retire un paramètre d'un fichier d'entrée en conservant le reste du texte (reprise, [ADR 0012](adr/0012-restart-edits-the-input-file.md)). |
 | `guide.py` | Sujets de `fds_get_guide` (`data/guide/*.md`). |
 | `tools/` | Couche MCP : enregistrement, confinement au dossier de travail (`PathPolicy`), un module par famille d'outils. |
 | `server.py`, `http.py`, `config.py` | Ligne de commande, stdio et HTTP streamable derrière le jeton, réglages. |

@@ -49,4 +49,21 @@ avec).
   ses sorties et un fichier de reprise, puis s'arrête. Un calcul qui l'ignore doit être
   arrêté à la main.
 
-Conception : [ADR 0007](adr/0007-running-fds-from-the-server.md).
+## Reprendre un calcul
+
+FDS reprend un calcul à partir de ses fichiers `CHID_n.restart` (un par maillage,
+écrits à l'arrêt du calcul ou toutes les `DT_RESTART` s) quand le fichier d'entrée
+contient `&MISC RESTART=.TRUE.`.
+
+- `fds_run_simulation(path, restart=true, t_end=…)` écrit `RESTART=.TRUE.` dans `&MISC`
+  (l'enregistrement est ajouté avant `&TAIL` s'il manque) et `T_END` dans `&TIME` ;
+  rien d'autre ne change dans le fichier, et `notes` liste les modifications.
+  `restart=false` retire `RESTART` pour repartir de 0 ; sans `restart`, le fichier est
+  lancé tel quel.
+- Le lancement est refusé s'il manque un fichier de reprise (`RESTART_CHID` est
+  respecté) ou si `T_END` ne dépasse pas le temps déjà simulé.
+- FDS ajoute le calcul repris à la suite de `CHID.out` et des CSV ; `fds_get_status`
+  lit le dernier calcul et prend le temps de fin dans le fichier d'entrée.
+
+Conception : [ADR 0007](adr/0007-running-fds-from-the-server.md),
+[ADR 0012](adr/0012-restart-edits-the-input-file.md).

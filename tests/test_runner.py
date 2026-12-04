@@ -23,6 +23,8 @@ from fds_mcp.runner import (
     check_file_references,
     check_processes,
     combine_state,
+    file_signature,
+    fortran_real,
     log_errors,
     start_failure,
 )
@@ -388,3 +390,96 @@ def test_restarted_run_takes_its_end_time_from_the_input(tmp_path: Path) -> None
     assert status.state == "running"
     assert status.out is not None and status.out.end_time_s == 130.0
     assert status.out.progress == pytest.approx(126.3481 / 130)
+
+
+def test_prepare_edits_restart_and_end_time(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    manager = _manager(tmp_path)
+    assert manager.prepare(case, restart=None, t_end=None) == []
+    notes = manager.prepare(case, restart=True, t_end=130.0)
+    assert notes == ["set RESTART=.TRUE. in &MISC", "set T_END=130 in &TIME"]
+    records = {record.group: record for record in parse_text(case.read_text())}
+    assert records["MISC"].params["RESTART"] is True
+    assert records["TIME"].number("T_END") == 130.0
+    assert manager.prepare(case, restart=False, t_end=None) == [
+        "removed RESTART from &MISC (the run starts from the beginning)"
+    ]
+    assert "RESTART" not in case.read_text()
+    with pytest.raises(LaunchError, match="t_end must be a positive number"):
+        manager.prepare(case, restart=None, t_end=-1.0)
+
+
+def test_restart_needs_restart_files_and_a_later_end(tmp_path: Path) -> None:
+    case = _case(
+        tmp_path, TWO_MESH_CASE.replace("&TAIL /", "&MISC RESTART=T /\n&TAIL /")
+    )
+    manager = _manager(tmp_path)
+    with pytest.raises(LaunchError, match=r"run_1\.restart and run_2\.restart missing"):
+        manager.start(case)
+    (tmp_path / "run_1.restart").write_bytes(b"")
+    (tmp_path / "run_2.restart").write_bytes(b"")
+    (tmp_path / "run.out").write_text(
+        " Time Step:     10, Simulation Time:      1.00 s\n"
+        "STOP: FDS stopped by user (CHID: run)\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(LaunchError, match=r"T_END = 1 s is not beyond the 1 s"):
+        manager.start(case)
+    case.write_text(case.read_text().replace("T_END=1.", "T_END=2."))
+    job, notes = manager.start(case)
+    assert "restarts from run_1.restart" in " ".join(notes)
+    job.process.wait(timeout=WAIT_S)
+
+
+def test_restart_chid_names_the_restart_files(tmp_path: Path) -> None:
+    case = _case(
+        tmp_path,
+        CASE.replace("&TAIL /", "&MISC RESTART=T, RESTART_CHID='old' /\n&TAIL /"),
+    )
+    with pytest.raises(LaunchError, match=r"old_1\.restart missing"):
+        _manager(tmp_path).start(case)
+
+
+@pytest.mark.parametrize(
+    ("value", "literal"),
+    [(130.0, "130."), (1.5, "1.5"), (0.25, "0.25"), (1e6, "1000000.")],
+)
+def test_fortran_real(value: float, literal: str) -> None:
+    assert fortran_real(value) == literal
+
+
+class _RunningProcess:
+    """A process that has started but not written anything yet."""
+
+    def poll(self) -> None:
+        return None
+
+
+def test_outputs_of_an_earlier_run_are_ignored(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    out_file = tmp_path / "run.out"
+    out_file.write_text(
+        " Time Step:     10, Simulation Time:      1.00 s\n"
+        "STOP: FDS stopped by user (CHID: run)\n",
+        encoding="utf-8",
+    )
+    manager = _manager(tmp_path)
+    manager.jobs[case] = Job(
+        case=manager.load_case(case)[0],
+        process=cast("subprocess.Popen[bytes]", _RunningProcess()),
+        command=[],
+        started=time.monotonic(),
+        mpi_processes=1,
+        openmp_threads=1,
+        earlier_out=file_signature(out_file),
+    )
+    # FDS has just been started again on this file and has not written CHID.out
+    # yet: the earlier run's final message must not end the new run.
+    status = manager.status(case)[1]
+    assert status.state == "running"
+    assert status.out is None
+    with out_file.open("a", encoding="utf-8") as out:
+        out.write(
+            "\n Fire Dynamics Simulator\n Time Step: 11, Simulation Time: 1.1 s\n"
+        )
+    assert manager.status(case)[1].out is not None

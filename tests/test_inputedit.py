@@ -1,0 +1,71 @@
+"""Editing one parameter of an FDS input file (pure)."""
+
+from __future__ import annotations
+
+import pytest
+
+from fds_mcp.inputedit import InputEditError, remove_parameter, set_parameter
+from fds_mcp.parser import parse_text
+
+CASE = """\
+&HEAD CHID='room', TITLE='A / B = C' /
+&MESH IJK=10,10,10, XB=0,1,0,1,0,1 /
+&TIME T_END=60. /  comment after the record
+&MISC TMPA=25.,
+      RESTART=.FALSE., HUMIDITY=40. /
+&TAIL /
+"""
+
+
+def _params(text: str, group: str) -> dict[str, object]:
+    record = next(record for record in parse_text(text) if record.group == group)
+    return dict(record.params)
+
+
+def test_existing_value_is_replaced_and_the_rest_kept() -> None:
+    text = set_parameter(CASE, "TIME", "T_END", "130.")
+    assert "&TIME T_END=130. /  comment after the record\n" in text
+    assert text.replace("T_END=130.", "T_END=60.") == CASE
+
+
+def test_value_inside_a_multiline_record() -> None:
+    text = set_parameter(CASE, "MISC", "RESTART", ".TRUE.")
+    assert _params(text, "MISC") == {"TMPA": 25.0, "RESTART": True, "HUMIDITY": 40.0}
+    assert text.replace("RESTART=.TRUE.", "RESTART=.FALSE.") == CASE
+
+
+def test_missing_parameter_is_added_after_the_group_name() -> None:
+    text = set_parameter(CASE, "TIME", "T_BEGIN", "0.")
+    assert "&TIME T_BEGIN=0., T_END=60. /" in text
+
+
+def test_missing_record_is_added_before_tail() -> None:
+    no_misc = CASE.replace(
+        "&MISC TMPA=25.,\n      RESTART=.FALSE., HUMIDITY=40. /\n", ""
+    )
+    text = set_parameter(no_misc, "MISC", "RESTART", ".TRUE.")
+    assert text.endswith("&MISC RESTART=.TRUE. /\n&TAIL /\n")
+    without_tail = set_parameter("&HEAD CHID='a' /", "MISC", "RESTART", ".TRUE.")
+    assert without_tail == "&HEAD CHID='a' /\n&MISC RESTART=.TRUE. /\n"
+
+
+def test_names_and_quotes_are_handled() -> None:
+    # Lower-case names, a value equal sign and a slash inside quotes.
+    text = "&head chid='x', title='T_END=5 / no' /\n&time t_end = 5.0 /\n"
+    edited = set_parameter(text, "TIME", "T_END", "9.")
+    assert edited == "&head chid='x', title='T_END=5 / no' /\n&time t_end=9. /\n"
+
+
+def test_remove_parameter() -> None:
+    text = remove_parameter(CASE, "MISC", "RESTART")
+    assert _params(text, "MISC") == {"TMPA": 25.0, "HUMIDITY": 40.0}
+    assert "RESTART" not in text
+    assert remove_parameter(CASE, "MISC", "RESTART_CHID") == CASE
+    assert remove_parameter(CASE, "RADI", "NUMBER_RADIATION_ANGLES") == CASE
+    last = remove_parameter("&MISC TMPA=25., RESTART=T /\n", "MISC", "RESTART")
+    assert parse_text(last)[0].params == {"TMPA": 25.0}
+
+
+def test_unterminated_record_is_refused() -> None:
+    with pytest.raises(InputEditError, match="line 1: &TIME is not closed"):
+        set_parameter("&TIME T_END=5.\n", "TIME", "T_END", "9.")

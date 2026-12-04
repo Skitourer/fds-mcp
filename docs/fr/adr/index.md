@@ -13,3 +13,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0009 – Site de documentation avec Zensical, une construction par langue](0009-zensical-one-build-per-language.md)
 - [ADR 0010 – Franchissements de seuil dans `fds_read_results`](0010-threshold-crossings-in-read-results.md)
 - [ADR 0011 – Comparaison de calculs avec `fds_compare_results`](0011-comparing-runs.md)
+- [ADR 0012 – La reprise modifie le fichier d'entrée](0012-restart-edits-the-input-file.md)
