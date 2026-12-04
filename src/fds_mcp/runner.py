@@ -38,6 +38,11 @@ HIDDEN_VARIABLES = ("FDS_MCP_TOKEN",)
 # FDS prints input and set-up errors only on standard error, e.g.
 # "ERROR(812): VENT 1 SURF_ID NOPE not found." (checked with FDS 6.11.2).
 LOG_ERROR = re.compile(r"^\s*(ERROR\b.*)$")
+# Windows NTSTATUS STATUS_DLL_NOT_FOUND: fds.exe started outside the FDS command prompt
+# does not find Intel MPI's impi.dll and exits at once, with an empty log (FDS 6.11.2).
+DLL_NOT_FOUND = 0xC0000135
+# glibc loader message when FDS cannot load a shared library (e.g. the MPI library).
+MISSING_LIBRARY = re.compile(r"error while loading shared libraries: ([^:\s]+)")
 
 
 class LaunchError(ValueError):
@@ -189,6 +194,22 @@ def log_errors(text: str) -> list[str]:
     return errors[:MAX_MESSAGES]
 
 
+def start_failure(exit_code: int | None, log_text: str) -> str | None:
+    """Explain a run that ended before FDS started because a library is missing."""
+    match = MISSING_LIBRARY.search(log_text)
+    if match:
+        library = match.group(1)
+    elif exit_code is not None and exit_code & 0xFFFFFFFF == DLL_NOT_FOUND:
+        library = "a DLL (Windows status 0xC0000135)"
+    else:
+        return None
+    return (
+        f"FDS could not start: {library} is missing. Start the server from a shell "
+        "where `fds` runs (on Windows, the FDS command prompt or after fdsinit, which "
+        "puts Intel MPI on the PATH), then run the file again."
+    )
+
+
 def combine_state(
     out: OutStatus | None,
     errors: list[str],
@@ -273,16 +294,19 @@ class JobManager:
         out_file = case.output(".out")
         out = parse_out_file(out_file) if out_file.is_file() else None
         log_file = case.output(LOG_SUFFIX)
-        errors = (
-            log_errors(log_file.read_text(encoding="utf-8", errors="replace"))
+        log_text = (
+            log_file.read_text(encoding="utf-8", errors="replace")
             if log_file.is_file()
-            else []
+            else ""
         )
         job = self.jobs.get(input_file)
+        exit_code = job.process.poll() if job is not None else None
+        failure = start_failure(exit_code, log_text)
+        errors = [failure] if failure else []
+        errors += log_errors(log_text)
         if job is None:
             state = combine_state(out, errors, None)
             return case, RunStatus(state, tracked=False, out=out, errors=errors)
-        exit_code = job.process.poll()
         state = combine_state(out, errors, exit_code is None)
         elapsed = time.monotonic() - job.started
         return case, RunStatus(state, True, exit_code, elapsed, out, errors)

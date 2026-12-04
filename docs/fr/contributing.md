@@ -17,7 +17,9 @@ uv run poe docs      # construit ce site (anglais et français) en mode strict
   `docs/en/`, miroir français dans `docs/fr/` avec les mêmes fichiers et titres
   ([ADR 0009](adr/0009-zensical-one-build-per-language.md)).
 - Les tests qui lancent un vrai FDS (marqueur `fds`) sont ignorés si FDS est
-  introuvable (`FDS_EXECUTABLE` ou `fds` dans le PATH) : `uv run pytest -m fds`. En CI,
+  introuvable (`FDS_EXECUTABLE` ou `fds` dans le PATH) : `uv run pytest -m fds`. Ils
+  échouent aussitôt si ce FDS ne démarre pas ; sous Windows, les lancer depuis un
+  terminal où `fds` fonctionne (après `fdsinit`). En CI,
   ils tournent dans le job `FDS (Linux)`, dans l'image Docker `openbcl/fds`
   ([ADR 0005](adr/0005-real-fds-in-ci-with-docker.md)).
 - Les données de test proviennent des cas de vérification et de validation de FDS

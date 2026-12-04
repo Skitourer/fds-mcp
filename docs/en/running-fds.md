@@ -14,7 +14,8 @@ The program is fixed by the server, never by the client:
 | `FDS_MCP_MAX_JOBS` | 1 | Runs allowed at the same time. |
 
 On Windows, start the server from a shell where `fds` works (the FDS command prompt, or
-after `fdsinit`) so that FDS and Intel MPI find their libraries.
+after `fdsinit`) so that FDS and Intel MPI find their libraries. Otherwise FDS exits at
+once and `fds_get_status` reports `failed` with the missing library in `errors`.
 
 ## Before the start
 

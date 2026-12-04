@@ -17,7 +17,9 @@ uv run poe docs      # build this site (English and French) in strict mode
   French mirror in `docs/fr/` with the same files and headings
   ([ADR 0009](adr/0009-zensical-one-build-per-language.md)).
 - Tests that run a real FDS (`fds` marker) are skipped unless FDS is found
-  (`FDS_EXECUTABLE` or `fds` on the PATH): `uv run pytest -m fds`. In CI they run in the
+  (`FDS_EXECUTABLE` or `fds` on the PATH): `uv run pytest -m fds`. They fail at once if
+  that FDS cannot start; on Windows, run them from a shell where `fds` works (after
+  `fdsinit`). In CI they run in the
   `FDS (Linux)` job, inside the `openbcl/fds` Docker image
   ([ADR 0005](adr/0005-real-fds-in-ci-with-docker.md)).
 - Test data come from the FDS verification and validation cases (NIST, public domain);
