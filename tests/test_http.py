@@ -10,7 +10,7 @@ import pytest
 
 from fds_mcp.config import Settings
 from fds_mcp.http import BearerTokenMiddleware, build_http_app, check_token
-from fds_mcp.server import build_server
+from fds_mcp.server import build_server, package_version
 
 from .conftest import MINIMAL_CASE
 
@@ -70,6 +70,7 @@ def test_initialize_with_the_token(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert '"serverInfo"' in response.text
     assert '"name":"fds"' in response.text
+    assert f'"version":"{package_version()}"' in response.text
 
 
 @pytest.mark.parametrize("token", [None, "", "short"])
