@@ -17,10 +17,11 @@ import struct
 from array import array
 from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, TypeVar
 
-from .results import ResultsError, is_local_file
+from .results import Crossing, ResultsError, first_crossing, is_local_file
 
 LABEL_LENGTH = 30
 RECORD_MARKER = struct.Struct("<i")
@@ -402,12 +403,7 @@ def read_slice(
 ) -> dict[str, object]:
     """Minimum, maximum and mean of one slice at each output time, with extremes."""
     folder, index, all_series = load_index(directory, chid)
-    if not 1 <= number <= len(all_series):
-        raise SliceError(
-            f"slice {number} does not exist: this case has {len(all_series)} slices. "
-            "Call again without a slice number to list them."
-        )
-    series = all_series[number - 1]
+    series = _numbered(all_series, number)
     frames = [
         frame
         for frame in series_frames(series, index, folder)
@@ -451,7 +447,10 @@ def _overall(frames: list[FrameStats]) -> dict[str, object]:
     }
 
 
-def _downsample(frames: list[FrameStats], max_times: int) -> list[FrameStats]:
+Sample = TypeVar("Sample")
+
+
+def _downsample(frames: list[Sample], max_times: int) -> list[Sample]:
     """At most ``max_times`` evenly spaced frames, the last one always kept."""
     if len(frames) <= max_times:
         return frames
@@ -460,3 +459,178 @@ def _downsample(frames: list[FrameStats], max_times: int) -> list[FrameStats]:
     if sampled[-1] is not frames[-1]:
         sampled = [*sampled[: max_times - 1], frames[-1]]
     return sampled
+
+
+@dataclass(frozen=True)
+class _Nearest:
+    """The slice point chosen for a requested location."""
+
+    entry: SliceFile
+    position: int
+    location: list[float]
+    distance: float
+
+
+def read_slice_point(
+    directory: str | Path,
+    chid: str,
+    number: int,
+    point: list[float],
+    t_start: float | None = None,
+    t_end: float | None = None,
+    max_times: int = DEFAULT_MAX_TIMES,
+    threshold: float | None = None,
+    crossing: Crossing = "above",
+) -> dict[str, object]:
+    """Value of one slice at the slice point nearest to ``point``, at every time.
+
+    No interpolation: the value is the one FDS wrote at that node or cell centre. On a
+    plane, the coordinate across the plane is ignored (the point is projected).
+    """
+    if len(point) != 3 or not all(math.isfinite(value) for value in point):
+        raise SliceError("point must be three finite numbers [x, y, z] in m.")
+    if threshold is not None and not math.isfinite(threshold):
+        raise SliceError("threshold must be a finite number.")
+    folder, index, all_series = load_index(directory, chid)
+    series = _numbered(all_series, number)
+    nearest = _nearest_point(series, index, point)
+    rows = [
+        (round(time, 6), values[nearest.position])
+        for time, values in read_frames(
+            _local_file(folder, nearest.entry), nearest.entry.bounds
+        )
+        if (t_start is None or time >= t_start) and (t_end is None or time <= t_end)
+    ]
+    report: dict[str, object] = {
+        "chid": chid,
+        **series.describe(),
+        "point": point,
+        "used_point": nearest.location,
+        "distance_m": round(nearest.distance, 6),
+        "mesh": nearest.entry.mesh,
+        "t_start": t_start,
+        "t_end": t_end,
+        "times_in_window": len(rows),
+        "statistics": _point_statistics(rows),
+        "points": [list(row) for row in _downsample(rows, max_times)],
+    }
+    if threshold is not None:
+        report["threshold"] = {
+            "value": threshold,
+            "crossing": crossing,
+            "first_crossing_s": first_crossing(
+                [time for time, _ in rows],
+                [value for _, value in rows],
+                threshold,
+                crossing,
+            ),
+        }
+    projected = [
+        f"{AXES[axis]} = {nearest.location[axis]:.4g} m"
+        for axis in _collapsed_axes(series)
+        if abs(point[axis] - nearest.location[axis]) > 1e-9
+    ]
+    if projected:
+        report["note"] = (
+            f"the point was projected onto the plane {', '.join(projected)}; "
+            "distance_m is measured in the plane."
+        )
+    return report
+
+
+def _numbered(all_series: list[SliceSeries], number: int) -> SliceSeries:
+    if not 1 <= number <= len(all_series):
+        raise SliceError(
+            f"slice {number} does not exist: this case has {len(all_series)} slices. "
+            "Call again without a slice number to list them."
+        )
+    return all_series[number - 1]
+
+
+def _collapsed_axes(series: SliceSeries) -> list[int]:
+    bounds = series.files[0].bounds
+    return [axis for axis in range(3) if bounds[2 * axis] == bounds[2 * axis + 1]]
+
+
+def _axis_points(
+    entry: SliceFile, index: SmvIndex, axis: int
+) -> list[tuple[int, float]]:
+    """(index, coordinate) of the valid slice points along one axis."""
+    low, high = entry.bounds[2 * axis], entry.bounds[2 * axis + 1]
+    positions = range(low, high + 1)
+    if entry.cell_centered and len(positions) > 1:
+        positions = positions[1:]
+    nodes = _mesh_coordinates(entry, index)[axis]
+    return [
+        (position, _point_coordinate(nodes, position, entry.cell_centered))
+        for position in positions
+    ]
+
+
+def _nearest_point(
+    series: SliceSeries, index: SmvIndex, point: list[float]
+) -> _Nearest:
+    """Nearest slice point among the meshes whose slice extent holds ``point``."""
+    collapsed = _collapsed_axes(series)
+    best: _Nearest | None = None
+    extents: dict[int, tuple[float, float]] = {}
+    for entry in series.files:
+        chosen: list[int] = []
+        location: list[float] = []
+        inside, squared = True, 0.0
+        for axis in range(3):
+            points = _axis_points(entry, index, axis)
+            coordinates = [coordinate for _, coordinate in points]
+            low, high = min(coordinates), max(coordinates)
+            if axis not in collapsed:
+                previous = extents.get(axis, (low, high))
+                extents[axis] = (min(previous[0], low), max(previous[1], high))
+            position, coordinate = min(
+                points, key=lambda item: abs(item[1] - point[axis])
+            )
+            chosen.append(position)
+            location.append(round(coordinate, 6))
+            if axis in collapsed:
+                continue
+            # Half a cell of tolerance beyond the outermost slice points.
+            margin = _half_spacing(coordinates)
+            inside = inside and low - margin <= point[axis] <= high + margin
+            squared += (coordinate - point[axis]) ** 2
+        if inside and (best is None or math.sqrt(squared) < best.distance):
+            best = _Nearest(
+                entry, _frame_position(entry, chosen), location, math.sqrt(squared)
+            )
+    if best is None:
+        covered = ", ".join(
+            f"{AXES[axis]} from {low:.4g} to {high:.4g}"
+            for axis, (low, high) in sorted(extents.items())
+        )
+        raise SliceError(
+            f"point {point} is outside slice {series.number} ({series.location}): it "
+            f"covers {covered} m."
+        )
+    return best
+
+
+def _half_spacing(coordinates: list[float]) -> float:
+    gaps = [abs(b - a) for a, b in pairwise(coordinates)]
+    return max(gaps) / 2 if gaps else 0.0
+
+
+def _frame_position(entry: SliceFile, chosen: list[int]) -> int:
+    i1, i2, j1, j2, k1, _ = entry.bounds
+    width, depth = i2 - i1 + 1, j2 - j1 + 1
+    return (chosen[0] - i1) + width * ((chosen[1] - j1) + depth * (chosen[2] - k1))
+
+
+def _point_statistics(rows: list[tuple[float, float]]) -> dict[str, object] | None:
+    valid = [(time, value) for time, value in rows if not math.isnan(value)]
+    if not valid:
+        return None
+    time_of_max, maximum = max(valid, key=lambda row: row[1])
+    return {
+        "min": min(value for _, value in valid),
+        "max": maximum,
+        "time_of_max": time_of_max,
+        "final": valid[-1][1],
+    }
