@@ -42,6 +42,10 @@ avec).
   console dans `CHID.log`. Il continue si le client ferme le serveur.
 - `fds_get_status` combine l'état du processus, `CHID.out` et `CHID.log` : FDS 6.11
   n'affiche les erreurs d'entrée que sur sa console et se termine avec le code 0.
+- `remaining_wall_s` estime le temps réel restant : la vitesse médiane des derniers
+  intervalles de `CHID_steps.csv` (secondes simulées par seconde), pour qu'une pause
+  ou une reprise ne la fausse pas ; null quand le calcul ne tourne pas ou que FDS n'a
+  pas encore écrit assez de lignes.
 - Le `job_id` est le chemin du fichier d'entrée : après un redémarrage du serveur, ou
   pour un calcul lancé à la main, `fds_get_status` reconstruit l'état à partir des
   fichiers.

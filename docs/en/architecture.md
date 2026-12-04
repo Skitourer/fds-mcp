@@ -25,6 +25,7 @@ flowchart LR
 | `results.py`, `slices.py` | FDS CSV reader; `CHID.smv` index and `.sf` slice reader ([ADR 0006](adr/0006-own-slice-reader.md)). |
 | `comparison.py` | One column of several runs aligned on the reference times ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `runner.py`, `outfile.py` | Launch checks and FDS processes; `CHID.out` parser ([ADR 0007](adr/0007-running-fds-from-the-server.md)). |
+| `steps.py` | Speed and remaining time from `CHID_steps.csv` (`fds_get_status`). |
 | `inputedit.py` | Sets or removes one parameter of an input file, keeping the rest of the text (restart, [ADR 0012](adr/0012-restart-edits-the-input-file.md)). |
 | `guide.py` | `fds_get_guide` topics (`data/guide/*.md`). |
 | `tools/` | MCP layer: registration, workspace confinement (`PathPolicy`), one module per tool family. |
