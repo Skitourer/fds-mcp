@@ -21,8 +21,8 @@ from ..files import FilesError, write_input
 from ..inputedit import InputEditError
 from ..runner import JobManager
 from .common import tool
-from .files import WRITES, validation_report, writable_input
-from .paths import CHID_PATTERN, PathPolicy
+from .files import WRITES, chid_of, validation_report, writable_input
+from .paths import PathPolicy
 
 
 def register_builder_tools(
@@ -97,12 +97,7 @@ def register_builder_tools(
             `validation`.
         """
         target = writable_input(paths, manager, path)
-        chid = target.stem
-        if not CHID_PATTERN.fullmatch(chid):
-            raise ToolError(
-                f"'{target.name}': the file name becomes the CHID and may only hold "
-                "letters, digits, '_' and '-' (e.g. office_fire.fds)."
-            )
+        chid = chid_of(target)
         if len(room) != 3:
             raise ToolError("room must be [length, width, height] in m.")
         case = RoomCase(

@@ -172,12 +172,15 @@ def test_busy_input_files_are_protected(
     monkeypatch.setenv("FAKE_FDS_STEP_S", "0.05")
     (workspace / "run.fds").write_text(CASE.replace("T_END=1.", "T_END=600."))
     (workspace / "next.fds").write_text(CASE.replace("'run'", "'next'"))
+    (workspace / "room.fds").write_text(ROOM)
     call("fds_run_simulation", path="run.fds")
     call("fds_run_simulation", path="next.fds")
     try:
         for path in ("run.fds", "next.fds"):
             with pytest.raises(ToolError, match="running or queued"):
                 call("fds_write_input", path=path, content=CASE, overwrite=True)
+            with pytest.raises(ToolError, match="running or queued"):
+                call("fds_create_variant", source="room.fds", path=path)
             with pytest.raises(ToolError, match="running or queued"):
                 call(
                     "fds_edit_input",
@@ -265,3 +268,43 @@ def test_build_case(call: Call, workspace: Path) -> None:
         call("fds_build_case", **{**OFFICE, "path": "b.fds", "room": [4, 3]})
     with pytest.raises(ToolError, match="cannot contain both"):
         call("fds_build_case", **{**OFFICE, "path": "c.fds", "title": 'it\'s "x"'})
+
+
+def test_create_variant(call: Call, workspace: Path) -> None:
+    call("fds_write_input", path="study/room.fds", content=ROOM)
+    variant = call(
+        "fds_create_variant",
+        source="study/room.fds",
+        path="study/room_fine.fds",
+        changes=[
+            {
+                "group": "SURF",
+                "parameter": "HRRPUA",
+                "value": 1000,
+                "record_id": "BURNER",
+            },
+            {"group": "OBST", "parameter": "SURF_ID", "value": "INERT", "line": 8},
+        ],
+        refine_mesh=2,
+    )
+    assert variant["chid"] == "room_fine" and variant["source"] == "study/room.fds"
+    assert variant["changes"][1] == "set HRRPUA=1000 in &SURF ID 'BURNER' (line 5)"
+    assert (variant["cells_before"], variant["cells_after"]) == (1000, 8000)
+    assert variant["validation"]["valid"] is True
+    text = (workspace / "study" / "room_fine.fds").read_text()
+    assert "CHID='room_fine'" in text and "IJK=20,20,20" in text
+    assert "CHID='room'" in (workspace / "study" / "room.fds").read_text()
+    with pytest.raises(ToolError, match="path is the source file"):
+        call("fds_create_variant", source="study/room.fds", path="study/room.fds")
+    with pytest.raises(ToolError, match="already exists"):
+        call("fds_create_variant", source="study/room.fds", path="study/room_fine.fds")
+    with pytest.raises(ToolError, match="becomes the CHID"):
+        call("fds_create_variant", source="study/room.fds", path="study/room b.fds")
+    with pytest.raises(ToolError, match="change 1: 2 &OBST records"):
+        call(
+            "fds_create_variant",
+            source="study/room.fds",
+            path="study/room_c.fds",
+            changes=[{"group": "OBST", "parameter": "COLOR", "value": "RED"}],
+        )
+    assert not (workspace / "study" / "room_c.fds").exists()

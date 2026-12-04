@@ -32,7 +32,7 @@ Clients connect to `http://<host>:<port>/mcp` with `Authorization: Bearer <token
   workspace (`&CATF`), or file names with shell characters; FDS does not receive
   `FDS_MCP_TOKEN`.
 - The only files tools write are `.fds` input files (`fds_write_input`,
-  `fds_edit_input`, and `fds_run_simulation` for `restart`/`t_end`) and their
+  `fds_edit_input`, `fds_build_case`, `fds_create_variant`, and `fds_run_simulation` for `restart`/`t_end`) and their
   `NAME.fds.bak`, inside the workspace, at most 1 MB each; a file being run or queued
   is not changed; a link planted as the backup name is replaced, not followed.
 - The server listens on `127.0.0.1` by default, with the MCP SDK's DNS-rebinding

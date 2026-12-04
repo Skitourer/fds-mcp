@@ -35,6 +35,7 @@ EXPECTED_TOOLS = {
     "fds_write_input",
     "fds_edit_input",
     "fds_build_case",
+    "fds_create_variant",
 }
 
 
@@ -71,6 +72,7 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_write_input",
         "fds_edit_input",
         "fds_build_case",
+        "fds_create_variant",
     ):
         assert tools[name].annotations.destructive_hint is True
 

@@ -329,6 +329,29 @@ def test_built_case_runs_and_burns_as_prescribed(
     )
     assert done["state"] == "completed", done
     assert done["hrr_check"]["verdict"] == "as prescribed", done["hrr_check"]
+    variant = _tool(
+        server,
+        "fds_create_variant",
+        source="built.fds",
+        path="built_coarse.fds",
+        changes=[
+            {
+                "group": "SURF",
+                "parameter": "HRRPUA",
+                "value": 1000,
+                "record_id": "BURNER",
+            }
+        ],
+        refine_mesh=0.5,
+    )
+    assert variant["cells_after"] == variant["cells_before"] // 8
+    _tool(server, "fds_run_simulation", path="built_coarse.fds")
+    coarse = _status_until(
+        server, "built_coarse.fds", lambda s: s["state"] not in ("queued", "running")
+    )
+    assert coarse["state"] == "completed", coarse
+    assert coarse["hrr_check"]["verdict"] == "as prescribed", coarse["hrr_check"]
+    assert (tmp_path / "built_coarse_hrr.csv").exists()
 
 
 @pytest.mark.parametrize("fuel", get_args(Fuel))

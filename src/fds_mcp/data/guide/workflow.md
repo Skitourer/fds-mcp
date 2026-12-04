@@ -7,6 +7,8 @@ Typical sequence for an FDS input file (`.fds`):
    write returns the validation) and `fds_edit_input` to change one parameter.
    For a fire in a rectangular room, `fds_build_case` writes a complete, valid file
    from a short description (room, cell size, fire, fuel yields, openings, devices).
+   `fds_create_variant` copies a case under a new name (and CHID) with some
+   parameters changed or the mesh refined, for a study of several runs.
 
 1. `fds_validate_input` — fix every `error` (FDS would stop or silently drop
    something), review `warning`s, read `info`s (mesh resolution D*/dx).
