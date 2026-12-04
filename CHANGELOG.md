@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/Skitourer/fds-mcp-server/compare/v0.5.0...v0.5.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* poll the FDS process before reading its output files ([#30](https://github.com/Skitourer/fds-mcp-server/issues/30)) ([bd20848](https://github.com/Skitourer/fds-mcp-server/commit/bd20848338867ee52e175b447eaa01392498df4a))
+* report the package version in the MCP server information ([#31](https://github.com/Skitourer/fds-mcp-server/issues/31)) ([444ea38](https://github.com/Skitourer/fds-mcp-server/commit/444ea3806d95ce8f807b9f5ce2e9e5194e9f765a))
+
 ## [0.5.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.4.0...v0.5.0) (2026-12-04)
 
 
