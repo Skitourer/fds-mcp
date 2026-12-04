@@ -1,4 +1,4 @@
-# fds-mcp
+# fds-mcp-server
 
 [MCP](https://modelcontextprotocol.io) server for
 [Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). Any MCP client —

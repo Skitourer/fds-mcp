@@ -1,4 +1,4 @@
-# fds-mcp
+# fds-mcp-server
 
 **English** · [Français](README.fr.md)
 

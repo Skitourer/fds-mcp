@@ -59,7 +59,7 @@ Le fichier `.env.example` du dépôt les liste avec des commentaires.
     ```json
     {
       "inputs": [
-        { "type": "promptString", "id": "fds-token", "description": "fds-mcp token", "password": true }
+        { "type": "promptString", "id": "fds-token", "description": "fds-mcp-server token", "password": true }
       ],
       "servers": {
         "fds": {
