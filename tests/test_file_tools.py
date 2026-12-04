@@ -1,0 +1,223 @@
+"""fds_list_files, fds_read_input, fds_write_input and fds_edit_input in a workspace."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult
+
+from fds_mcp.config import Settings
+from fds_mcp.files import MAX_INPUT_BYTES
+from fds_mcp.server import build_server
+
+from .conftest import MINIMAL_CASE
+from .test_runner import CASE, FAKE_FDS
+
+Call = Callable[..., dict[str, Any]]
+
+ROOM = """\
+&HEAD CHID='room', TITLE='Room fire' /
+&MESH IJK=10,10,10, XB=0,1,0,1,0,1 /
+&TIME T_END=10. /
+&REAC FUEL='PROPANE' /
+&SURF ID='BURNER', HRRPUA=500. /
+&VENT XB=0.4,0.6,0.4,0.6,0,0, SURF_ID='BURNER' /
+&OBST XB=0,0.1,0,0.1,0,0.1 /
+&OBST XB=0.9,1,0,0.1,0,0.1 /
+&TAIL /
+"""
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Path:
+    path = tmp_path / "work"
+    path.mkdir()
+    return path
+
+
+@pytest.fixture
+def server(workspace: Path) -> MCPServer:
+    return build_server(Settings(workspace=workspace, fds_command=FAKE_FDS))
+
+
+@pytest.fixture
+def call(server: MCPServer) -> Call:
+    def _call(tool: str, **arguments: object) -> dict[str, Any]:
+        result = asyncio.run(server.call_tool(tool, arguments))
+        assert isinstance(result, CallToolResult)
+        return result.structured_content  # type: ignore[return-value]
+
+    return _call
+
+
+def test_write_read_and_list(call: Call, workspace: Path) -> None:
+    written = call("fds_write_input", path="study/room.fds", content=ROOM)
+    assert written["path"] == "study/room.fds"
+    assert written["backup"] is None
+    assert written["validation"]["valid"] is True
+    assert "fds_reference_version" not in written["validation"]
+    # Line ends are LF whatever the client sends.
+    assert b"\r" not in (workspace / "study" / "room.fds").read_bytes()
+    with pytest.raises(ToolError, match="already exists: pass overwrite=true"):
+        call("fds_write_input", path="study/room.fds", content=ROOM)
+    replaced = call(
+        "fds_write_input",
+        path="study/room.fds",
+        content=ROOM.replace("T_END=10.", "T_END=20.").replace("\n", "\r\n"),
+        overwrite=True,
+    )
+    assert replaced["backup"] == "room.fds.bak"
+    assert "T_END=10." in (workspace / "study" / "room.fds.bak").read_text()
+    part = call("fds_read_input", path="study/room.fds", start_line=2, max_lines=2)
+    assert part["text"] == "&MESH IJK=10,10,10, XB=0,1,0,1,0,1 /\n&TIME T_END=20. /"
+    assert part["next_start_line"] == 4 and part["total_lines"] == 9
+    end = call("fds_read_input", path="study/room.fds", start_line=8)
+    assert end["next_start_line"] is None
+    (workspace / "study" / "room.out").write_text("")
+    (workspace / "study" / "room_hrr.csv").write_text("")
+    (workspace / "study" / "notes.txt").write_text("")
+    (workspace / "study" / ".hidden").write_text("")
+    (workspace / "study" / "sub").mkdir()
+    listing = call("fds_list_files", directory="study")
+    assert listing["folders"] == ["sub"]
+    assert [item["name"] for item in listing["inputs"]] == ["room.fds"]
+    assert listing["cases"] == [{"chid": "room", "outputs": ["hrr", "out"]}]
+    assert listing["other_files"] == 2  # notes.txt and room.fds.bak
+    assert call("fds_list_files")["folders"] == ["study"]
+
+
+def test_write_reports_errors_and_refuses_bad_targets(
+    call: Call, workspace: Path
+) -> None:
+    broken = call("fds_write_input", path="broken.fds", content="&HEAD CHID='x' /\n")
+    assert broken["validation"]["valid"] is False
+    assert (workspace / "broken.fds").is_file()
+    for path, message in (
+        ("notes.txt", "end it with .fds"),
+        ("bad;name.fds", "end it with .fds"),
+        ("../outside.fds", "outside the allowed workspace"),
+    ):
+        with pytest.raises(ToolError, match=message):
+            call("fds_write_input", path=path, content=MINIMAL_CASE)
+    (workspace / "folder.fds").mkdir()
+    with pytest.raises(ToolError, match="is a folder"):
+        call("fds_write_input", path="folder.fds", content=MINIMAL_CASE)
+    with pytest.raises(ToolError, match="more than the 1000000 allowed"):
+        call("fds_write_input", path="big.fds", content="!" * (MAX_INPUT_BYTES + 1))
+
+
+def test_edit_one_parameter(call: Call, workspace: Path) -> None:
+    call("fds_write_input", path="room.fds", content=ROOM)
+    edited = call(
+        "fds_edit_input",
+        path="room.fds",
+        group="surf",
+        parameter="HRRPUA",
+        value=1000,
+        record_id="BURNER",
+    )
+    assert edited["change"] == "set HRRPUA=1000 in &SURF ID 'BURNER' (line 5)"
+    assert edited["backup"] == "room.fds.bak"
+    assert edited["validation"]["valid"] is True
+    call(
+        "fds_edit_input",
+        path="room.fds",
+        group="OBST",
+        parameter="XB",
+        value=[0.8, 1, 0, 0.2, 0, 0.2],
+        line=8,
+    )
+    call("fds_edit_input", path="room.fds", group="MISC", parameter="TMPA", value=25)
+    call(
+        "fds_edit_input",
+        path="room.fds",
+        group="HEAD",
+        parameter="TITLE",
+        value="Room fire, fine mesh",
+    )
+    removed = call(
+        "fds_edit_input",
+        path="room.fds",
+        group="TIME",
+        parameter="T_END",
+    )
+    assert removed["change"] == "removed T_END in &TIME (line 3)"
+    text = (workspace / "room.fds").read_text()
+    assert "HRRPUA=1000" in text
+    assert "&OBST XB=0.8,1,0,0.2,0,0.2 /" in text
+    assert "&MISC TMPA=25 /\n&TAIL /" in text
+    assert "TITLE='Room fire, fine mesh'" in text
+    assert "&TIME /" in text
+    with pytest.raises(ToolError, match=r"2 &OBST records \(line 7, line 8\)"):
+        call(
+            "fds_edit_input",
+            path="room.fds",
+            group="OBST",
+            parameter="COLOR",
+            value="RED",
+        )
+    with pytest.raises(ToolError, match="must be a plain name"):
+        call("fds_edit_input", path="room.fds", group="SURF", parameter="A(1)", value=1)
+
+
+def test_busy_input_files_are_protected(
+    call: Call, workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_FDS_STEP_S", "0.05")
+    (workspace / "run.fds").write_text(CASE.replace("T_END=1.", "T_END=600."))
+    (workspace / "next.fds").write_text(CASE.replace("'run'", "'next'"))
+    call("fds_run_simulation", path="run.fds")
+    call("fds_run_simulation", path="next.fds")
+    try:
+        for path in ("run.fds", "next.fds"):
+            with pytest.raises(ToolError, match="running or queued"):
+                call("fds_write_input", path=path, content=CASE, overwrite=True)
+            with pytest.raises(ToolError, match="running or queued"):
+                call(
+                    "fds_edit_input",
+                    path=path,
+                    group="TIME",
+                    parameter="T_END",
+                    value=2,
+                )
+    finally:
+        call("fds_stop_simulation", job_id="next.fds")
+        call("fds_stop_simulation", job_id="run.fds")
+
+
+def test_links_leading_outside_are_not_listed(
+    call: Call, workspace: Path, tmp_path: Path, symlink: Callable[[Path, Path], None]
+) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.fds").write_text(MINIMAL_CASE)
+    symlink(workspace / "linked", outside)
+    symlink(workspace / "linked.fds", outside / "secret.fds")
+    listing = call("fds_list_files")
+    assert listing["folders"] == [] and listing["inputs"] == []
+
+
+def test_backup_link_is_replaced_not_followed(
+    call: Call, workspace: Path, tmp_path: Path, symlink: Callable[[Path, Path], None]
+) -> None:
+    target = tmp_path / "outside.txt"
+    target.write_text("keep")
+    call("fds_write_input", path="room.fds", content=ROOM)
+    symlink(workspace / "room.fds.bak", target)
+    call("fds_write_input", path="room.fds", content=ROOM, overwrite=True)
+    assert target.read_text() == "keep"
+    assert not (workspace / "room.fds.bak").is_symlink()
+
+
+def test_edit_refuses_a_file_that_is_not_utf8(call: Call, workspace: Path) -> None:
+    (workspace / "latin.fds").write_bytes(ROOM.encode() + b"! d\xe9bit\n")
+    with pytest.raises(ToolError, match="not UTF-8 text"):
+        call(
+            "fds_edit_input", path="latin.fds", group="TIME", parameter="T_END", value=5
+        )

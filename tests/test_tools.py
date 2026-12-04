@@ -30,6 +30,10 @@ EXPECTED_TOOLS = {
     "fds_run_simulation",
     "fds_get_status",
     "fds_stop_simulation",
+    "fds_list_files",
+    "fds_read_input",
+    "fds_write_input",
+    "fds_edit_input",
 }
 
 
@@ -57,9 +61,12 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_compare_results",
         "fds_read_slice",
         "fds_get_guide",
+        "fds_list_files",
+        "fds_read_input",
     ):
         assert tools[name].annotations.read_only_hint is True
-    assert tools["fds_stop_simulation"].annotations.destructive_hint is True
+    for name in ("fds_stop_simulation", "fds_write_input", "fds_edit_input"):
+        assert tools[name].annotations.destructive_hint is True
 
 
 def test_enum_parameters_in_schemas(server: MCPServer) -> None:

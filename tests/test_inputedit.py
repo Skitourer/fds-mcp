@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
-from fds_mcp.inputedit import InputEditError, remove_parameter, set_parameter
+from fds_mcp.inputedit import (
+    InputEditError,
+    edit_parameter,
+    format_value,
+    remove_parameter,
+    set_parameter,
+)
 from fds_mcp.parser import parse_text
 
 CASE = """\
@@ -69,3 +77,62 @@ def test_remove_parameter() -> None:
 def test_unterminated_record_is_refused() -> None:
     with pytest.raises(InputEditError, match="line 1: &TIME is not closed"):
         set_parameter("&TIME T_END=5.\n", "TIME", "T_END", "9.")
+
+
+SURFACES = """\
+&HEAD CHID='room' /
+&SURF ID='BURNER', HRRPUA=500. /
+&SURF ID="WALL", COLOR='GRAY' /
+&OBST XB=0,1,0,1,0,1 /
+&OBST XB=1,2,0,1,0,1 /
+&TAIL /
+"""
+
+
+def _records(text: str, group: str) -> list[dict[str, object]]:
+    return [dict(record.params) for record in parse_text(text) if record.group == group]
+
+
+def test_values_are_written_as_fds_literals() -> None:
+    assert format_value(True) == ".TRUE."
+    assert format_value(False) == ".FALSE."
+    assert format_value(10.0) == "10"
+    assert format_value(0.25) == "0.25"
+    assert format_value([0.0, 1.5, 2.0]) == "0,1.5,2"
+    assert format_value("it's") == '"it\'s"'
+    assert format_value("BURNER") == "'BURNER'"
+    for bad in ("a\nb", "'\"", [], [math.nan]):
+        with pytest.raises(InputEditError):
+            format_value(bad)
+
+
+def test_edit_a_record_chosen_by_id_or_line() -> None:
+    text, line = edit_parameter(SURFACES, "surf", "HRRPUA", "1000", record_id="BURNER")
+    assert line == 2
+    assert _records(text, "SURF")[0]["HRRPUA"] == 1000
+    text, line = edit_parameter(text, "SURF", "HRRPUA", "50", record_id="WALL")
+    assert line == 3 and _records(text, "SURF")[1]["HRRPUA"] == 50
+    text, line = edit_parameter(text, "OBST", "SURF_ID", "'WALL'", line=5)
+    assert _records(text, "OBST")[1]["SURF_ID"] == "WALL"
+    assert "SURF_ID" not in _records(text, "OBST")[0]
+    text, _ = edit_parameter(text, "SURF", "COLOR", None, record_id="WALL")
+    assert "COLOR" not in _records(text, "SURF")[1]
+
+
+def test_edit_adds_a_missing_record_and_refuses_ambiguity() -> None:
+    text, line = edit_parameter(SURFACES, "TIME", "T_END", "60")
+    assert line == 0 and _records(text, "TIME") == [{"T_END": 60}]
+    text, line = edit_parameter(text, "TIME", "T_END", "120")
+    assert line == 6 and _records(text, "TIME") == [{"T_END": 120}]
+    with pytest.raises(InputEditError, match=r"2 &OBST records \(line 4, line 5\)"):
+        edit_parameter(SURFACES, "OBST", "COLOR", "'RED'")
+    with pytest.raises(InputEditError, match=r"IDs: BURNER, WALL"):
+        edit_parameter(SURFACES, "SURF", "HRRPUA", "1", record_id="FIRE")
+    with pytest.raises(InputEditError, match="no &OBST record starts on line 2"):
+        edit_parameter(SURFACES, "OBST", "COLOR", "'RED'", line=2)
+    with pytest.raises(InputEditError, match="indexed parameters"):
+        edit_parameter(SURFACES, "SURF", "MATL_ID(1,1)", "'A'", record_id="WALL")
+    with pytest.raises(InputEditError, match="nothing to remove"):
+        edit_parameter(SURFACES, "SURF", "TAU_Q", None, record_id="WALL")
+    with pytest.raises(InputEditError, match="no &MISC record"):
+        edit_parameter(SURFACES, "MISC", "TMPA", None)

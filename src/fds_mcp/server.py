@@ -23,8 +23,9 @@ INSTRUCTIONS = (
     "then fds_get_status until the run ends, then fds_read_results and fds_read_slice; "
     "fds_compare_results compares runs (mesh sensitivity, variants). "
     "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
-    "best_practices, common_errors, outputs). Relative paths are resolved against the "
-    "server workspace."
+    "best_practices, common_errors, outputs). Clients without file access use "
+    "fds_list_files, fds_read_input, fds_write_input and fds_edit_input to create and "
+    "change input files. Relative paths are resolved against the server workspace."
 )
 
 

@@ -34,15 +34,10 @@ NEXT_STEP = {
 }
 
 
-def register_simulation_tools(mcp: MCPServer, paths: PathPolicy) -> None:
+def register_simulation_tools(
+    mcp: MCPServer, paths: PathPolicy, manager: JobManager
+) -> None:
     """Register fds_run_simulation, fds_get_status and fds_stop_simulation."""
-    settings = paths.settings
-    manager = JobManager(
-        settings.fds_command,
-        settings.mpiexec_command,
-        settings.max_jobs,
-        settings.workspace,
-    )
 
     @tool(
         mcp,

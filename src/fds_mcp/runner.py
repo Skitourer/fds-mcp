@@ -518,6 +518,14 @@ class JobManager:
             remaining_wall_s=_remaining(case, out, state),
         )
 
+    def is_busy(self, input_file: Path) -> bool:
+        """Queued, or started by this server and still running."""
+        with self._lock:
+            if self._queue_position(input_file) is not None:
+                return True
+            job = self.jobs.get(input_file)
+        return job is not None and job.process.poll() is None
+
     def request_stop(self, input_file: Path) -> tuple[Case, str]:
         """Create CHID.stop when the run is going, or take it out of the queue.
 

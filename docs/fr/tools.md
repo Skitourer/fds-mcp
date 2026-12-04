@@ -15,6 +15,14 @@ Ordre habituel : `fds_validate_input` → `fds_summarize_input` → `fds_run_sim
 |---|---|
 | `fds_validate_input(path, min_level)` | Vérifie un `.fds` : groupes/paramètres inconnus (référence extraite du source de FDS 6.11.2), `&HEAD`, `&TIME`/`T_END`, `&MESH`, OBST/VENT/DEVC dans les maillages (`MULT` développé), références `SURF_ID`/`MATL_ID`/`PROP_ID`/`CTRL_ID`/`DEVC_ID`/`PART_ID`/`RAMP` non définies, ID en double, D*/dx de chaque feu, cellules mal réparties entre processus MPI (`MESH`/`MPI_PROCESS`). Chaque constat a un niveau (`error`, `warning`, `info`), un code et une ligne ; `min_level` les filtre. |
 | `fds_summarize_input(path)` | Maillages, cellules, tailles de maille, durée, feux (HRRPUA × surface → HRR), devices par `QUANTITY`, sorties demandées. |
+| `fds_list_files(directory)` | Sous-dossiers, fichiers `.fds` et cas ayant des sorties (par CHID : `out`, `smv`, `hrr`, `devc`) d'un dossier du workspace, listes bornées. |
+| `fds_read_input(path, start_line, max_lines)` | Texte d'un fichier `.fds`, 500 lignes au plus à la fois, avec la prochaine ligne à lire. |
+| `fds_write_input(path, content, overwrite)` | Crée ou remplace un fichier `.fds` (dossiers manquants créés, version précédente gardée en `NOM.fds.bak`), puis renvoie sa validation ; écrit même avec des erreurs pour pouvoir le corriger. |
+| `fds_edit_input(path, group, parameter, value, record_id, line)` | Fixe (nombre, true/false, chaîne, liste de nombres) ou retire un paramètre d'un enregistrement, choisi par son ID, sa ligne ou comme seul enregistrement de son groupe ; le reste du texte est conservé ; renvoie la validation. |
+
+Les clients sans accès aux fichiers du serveur (chats web) créent et modifient les cas
+avec ces quatre derniers outils ([ADR 0015](adr/0015-tools-write-input-files.md)). Un
+fichier en cours de calcul ou en file d'attente ne peut être ni écrit ni modifié.
 
 Exemple de résumé de `fds_validate_input` :
 
