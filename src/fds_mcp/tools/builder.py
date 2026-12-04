@@ -3,23 +3,18 @@
 from __future__ import annotations
 
 import math
-from typing import NotRequired, TypedDict
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from ..casebuilder import (
-    Axis,
     CaseError,
     Device,
     Fire,
     Fuel,
-    Growth,
     Opening,
-    Quantity,
     RoomCase,
     Slice,
-    Wall,
     build_room_case,
 )
 from ..files import FilesError, write_input
@@ -28,44 +23,6 @@ from ..runner import JobManager
 from .common import tool
 from .files import WRITES, validation_report, writable_input
 from .paths import CHID_PATTERN, PathPolicy
-
-
-class FireSpec(TypedDict):
-    """Square burner on the floor."""
-
-    x: float
-    y: float
-    side: float
-    hrr_kw: float
-    growth: NotRequired[Growth]
-
-
-class OpeningSpec(TypedDict):
-    """Opening to the outside in a wall."""
-
-    wall: Wall
-    start: float
-    end: float
-    bottom: float
-    top: float
-
-
-class DeviceSpec(TypedDict):
-    """Point measurement."""
-
-    id: str
-    quantity: Quantity
-    x: float
-    y: float
-    z: float
-
-
-class SliceSpec(TypedDict):
-    """Plane output."""
-
-    quantity: Quantity
-    axis: Axis
-    position: float
 
 
 def register_builder_tools(
@@ -79,14 +36,14 @@ def register_builder_tools(
         title: str,
         room: list[float],
         cell_size: float,
-        fire: FireSpec,
+        fire: Fire,
         fuel: Fuel,
         soot_yield: float,
         co_yield: float,
         t_end: float,
-        openings: list[OpeningSpec] | None = None,
-        devices: list[DeviceSpec] | None = None,
-        slices: list[SliceSpec] | None = None,
+        openings: list[Opening] | None = None,
+        devices: list[Device] | None = None,
+        slices: list[Slice] | None = None,
         meshes: int = 1,
         ambient_temperature: float = 20.0,
         overwrite: bool = False,
@@ -151,16 +108,16 @@ def register_builder_tools(
             title=title,
             room=(room[0], room[1], room[2]),
             cell_size=cell_size,
-            fire=Fire(**fire),
+            fire=fire,
             fuel=fuel,
             soot_yield=soot_yield,
             co_yield=co_yield,
             t_end=t_end,
             meshes=meshes,
             ambient_temperature=ambient_temperature,
-            openings=[Opening(**item) for item in openings or []],
-            devices=[Device(**item) for item in devices or []],
-            slices=[Slice(**item) for item in slices or []],
+            openings=list(openings or []),
+            devices=list(devices or []),
+            slices=list(slices or []),
         )
         try:
             built = build_room_case(case)
