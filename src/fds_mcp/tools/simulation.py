@@ -6,20 +6,41 @@ clients only choose a .fds file of the workspace and process counts.
 
 from __future__ import annotations
 
+import sys
+from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from ..geometry import build_domain
 from ..hrrcheck import check_case
 from ..parser import FDSParseError
-from ..runner import LOG_SUFFIX, Case, JobManager, LaunchError, QueuedRun, RunStatus
+from ..remote import JOB_SCRIPT_SUFFIX, RemoteError, RemoteJob, RemoteState
+from ..remoterunner import RemoteRunner
+from ..runner import (
+    LOG_SUFFIX,
+    Case,
+    JobManager,
+    LaunchError,
+    QueuedRun,
+    RunStatus,
+    check_file_references,
+    check_processes,
+    check_restart,
+)
 from ..validation import validate_file
 from .common import tool
 from .paths import PathPolicy
 
 MAX_LISTED_ERRORS = 5
+DEFAULT_WALL_TIME_MIN = 60
+NO_REMOTE = (
+    "no remote target is configured on this server: its administrator sets "
+    "FDS_MCP_REMOTE_HOST and FDS_MCP_REMOTE_DIR; or use target 'local'."
+)
 NEXT_STEP = {
     "queued": "Waiting for a running simulation to end; call fds_get_status again "
     "later. fds_stop_simulation takes it out of the queue.",
@@ -35,7 +56,10 @@ NEXT_STEP = {
 
 
 def register_simulation_tools(
-    mcp: MCPServer, paths: PathPolicy, manager: JobManager
+    mcp: MCPServer,
+    paths: PathPolicy,
+    manager: JobManager,
+    remote: RemoteRunner | None = None,
 ) -> None:
     """Register fds_run_simulation, fds_get_status and fds_stop_simulation."""
 
@@ -52,6 +76,8 @@ def register_simulation_tools(
         openmp_threads: int = 1,
         restart: bool | None = None,
         t_end: float | None = None,
+        target: Literal["local", "remote"] = "local",
+        wall_time_min: int = DEFAULT_WALL_TIME_MIN,
     ) -> dict[str, object]:
         """Start FDS on an input file in the background and return at once.
 
@@ -69,6 +95,12 @@ def register_simulation_tools(
         These two options edit the input file (`&MISC RESTART`, `&TIME T_END`);
         `notes` says what changed.
 
+        With `target="remote"` the run goes to the compute server configured on
+        this server (a cluster with Slurm, or a machine reached over SSH): the
+        input file is uploaded, the job submitted, and fds_get_status copies the
+        outputs back next to the input file, so every result tool works as for a
+        local run. `wall_time_min` is the time limit asked of the scheduler.
+
         Args:
             path: .fds file, absolute or relative to the server workspace.
             mpi_processes: MPI processes (1 = no MPI); at most one per mesh, and
@@ -78,6 +110,9 @@ def register_simulation_tools(
                 restart files); false removes it (start again from 0); omit to
                 run the file as written.
             t_end: new end time in s, written to &TIME T_END.
+            target: "local" (this server) or "remote" (the configured compute
+                server).
+            wall_time_min: remote runs only, time limit of the job in minutes.
 
         Returns:
             `job_id` (the input path, to pass to fds_get_status and
@@ -96,6 +131,17 @@ def register_simulation_tools(
             raise ToolError(
                 f"{report['summary']}\nFix these errors (fds_validate_input lists "
                 "them), then call fds_run_simulation again."
+            )
+        if target == "remote":
+            return _submit_remote(
+                paths,
+                manager,
+                remote,
+                source,
+                edits,
+                mpi_processes,
+                openmp_threads,
+                wall_time_min,
             )
         try:
             job, launch_notes = manager.start(source, mpi_processes, openmp_threads)
@@ -157,8 +203,26 @@ def register_simulation_tools(
             prescribed one, as in fds_read_results.
         """
         source = paths.input_file(job_id)
+        found = _remote_job(manager, remote, source)
+        if found is None:
+            case, status = _status(manager, source)
+            return _status_report(paths, source, case, status)
+        runner, case, job = found
+        try:
+            remote_state = runner.refresh(case, job)
+        except RemoteError as error:
+            raise ToolError(str(error)) from error
         case, status = _status(manager, source)
-        return _status_report(paths, source, case, status)
+        report = _status_report(
+            paths, source, case, _remote_status(status, remote_state, case)
+        )
+        report["remote"] = _remote_info(job, remote_state)
+        if remote_state == "pending":
+            report["message"] = (
+                "Waiting in the remote scheduler's queue; call fds_get_status again "
+                "later. fds_stop_simulation cancels it."
+            )
+        return report
 
     @tool(
         mcp,
@@ -184,6 +248,9 @@ def register_simulation_tools(
             and `message`; then call fds_get_status to see "stopped by user".
         """
         source = paths.input_file(job_id)
+        found = _remote_job(manager, remote, source)
+        if found is not None:
+            return _stop_remote(paths, source, *found)
         try:
             case, state = manager.request_stop(source)
         except (FDSParseError, LaunchError) as error:
@@ -249,3 +316,118 @@ def _status_report(
             "the state comes from CHID.out, which a crashed run leaves unfinished."
         )
     return report
+
+
+def _submit_remote(
+    paths: PathPolicy,
+    manager: JobManager,
+    remote: RemoteRunner | None,
+    source: Path,
+    edits: list[str],
+    mpi_processes: int,
+    openmp_threads: int,
+    wall_time_min: int,
+) -> dict[str, object]:
+    if remote is None:
+        raise ToolError(NO_REMOTE)
+    if manager.is_busy(source):
+        raise ToolError(
+            "this input file is running or queued on this server: stop it first."
+        )
+    try:
+        case, records = manager.load_case(source)
+        domain = build_domain(records)
+        # The CPU count of this server does not limit a remote run: the scheduler
+        # refuses a job larger than the cluster.
+        check_processes(domain, mpi_processes, openmp_threads, sys.maxsize)
+        check_file_references(records, case.directory, None)
+        notes = edits + check_restart(records, case, len(domain.meshes))
+        job = remote.submit(case, records, mpi_processes, openmp_threads, wall_time_min)
+    except (LaunchError, RemoteError, FDSParseError) as error:
+        raise ToolError(str(error)) from error
+    return {
+        "job_id": paths.display(source),
+        "chid": case.chid,
+        "state": "submitted",
+        "target": "remote",
+        "remote": _remote_info(job, None),
+        "mpi_processes": mpi_processes,
+        "openmp_threads": openmp_threads,
+        "wall_time_min": wall_time_min,
+        "script": paths.display(case.output(JOB_SCRIPT_SUFFIX)),
+        "notes": notes,
+        "message": f"Submitted to {job.host}. Call fds_get_status with this job_id "
+        "to follow it; outputs are copied back next to the input file.",
+    }
+
+
+def _remote_job(
+    manager: JobManager, remote: RemoteRunner | None, source: Path
+) -> tuple[RemoteRunner, Case, RemoteJob] | None:
+    """The remote job of an input file, unless it runs here or nothing is remote."""
+    if remote is None or manager.is_busy(source):
+        return None
+    try:
+        case, _ = manager.load_case(source)
+        job = remote.job(case)
+    except (FDSParseError, LaunchError, RemoteError) as error:
+        raise ToolError(str(error)) from error
+    return None if job is None else (remote, case, job)
+
+
+def _remote_status(status: RunStatus, state: RemoteState, case: Case) -> RunStatus:
+    """Combine the scheduler's view with what the copied outputs say."""
+    if state == "pending":
+        return RunStatus("queued", tracked=True)
+    if state == "running":
+        running = "running" if status.state == "not started" else status.state
+        return replace(status, state=running, tracked=True)
+    if status.state in ("running", "not started"):
+        # The job is gone but FDS never wrote its final message.
+        return replace(
+            status,
+            state="failed",
+            tracked=True,
+            errors=[
+                *status.errors,
+                "the remote job ended without FDS's final message (time limit "
+                f"reached, node failure or job killed?): read {case.chid}.log.",
+            ],
+        )
+    return replace(status, tracked=True)
+
+
+def _remote_info(job: RemoteJob, state: RemoteState | None) -> dict[str, object]:
+    info: dict[str, object] = {
+        "host": job.host,
+        "scheduler": job.scheduler,
+        "job_id": job.job_id,
+        "remote_dir": job.remote_dir,
+        "submitted": job.submitted,
+    }
+    if state is not None:
+        info["state"] = state
+        info["outputs_copied"] = job.collected
+    return info
+
+
+def _stop_remote(
+    paths: PathPolicy, source: Path, runner: RemoteRunner, case: Case, job: RemoteJob
+) -> dict[str, object]:
+    try:
+        state = runner.stop(case, job)
+    except RemoteError as error:
+        raise ToolError(str(error)) from error
+    messages = {
+        "pending": "Cancelled in the remote scheduler's queue: it will not start.",
+        "running": f"Created {case.chid}.stop on {job.host}; FDS ends at its next "
+        "time step. Call fds_get_status in a moment to copy the outputs back.",
+    }
+    return {
+        "job_id": paths.display(source),
+        "chid": case.chid,
+        "stop_requested": state in messages,
+        "state": {"pending": "queued"}.get(state, state),
+        "remote": _remote_info(job, state),
+        "message": messages.get(state, "Nothing to stop: the remote job has ended."),
+    }

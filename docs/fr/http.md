@@ -38,6 +38,13 @@ Les clients se connectent à `http://<hôte>:<port>/mcp` avec
   `restart`/`t_end`) et leur `NOM.fds.bak`, dans le dossier de travail, 1 Mo au plus
   chacun ; un fichier en cours de calcul ou en file d'attente n'est pas modifié ; un
   lien placé sous le nom de la sauvegarde est remplacé, pas suivi.
+  `fds_write_report` écrit `report.md` et des fichiers PNG dans `CHID_report/` ; un
+  calcul distant écrit `CHID.job.sh`, `CHID.remote.json` et les sorties rapatriées,
+  à côté du fichier d'entrée.
+- Les calculs distants n'atteignent que l'hôte défini par `FDS_MCP_REMOTE_HOST`, avec
+  le client OpenSSH du système en mode batch (clés, jamais de mot de passe) ; les
+  valeurs placées dans les commandes distantes sont validées et protégées
+  ([Lancer FDS](running-fds.md#calculs-distants)).
 - Le serveur écoute sur `127.0.0.1` par défaut, avec la protection contre le DNS
   rebinding du SDK MCP ; pour l'exposer sur un réseau, le placer derrière un reverse
   proxy HTTPS.

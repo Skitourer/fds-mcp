@@ -313,6 +313,8 @@ src/fds_mcp/
   steps.py       speed and remaining time from CHID_steps.csv (fds_get_status)
   runner.py      launch checks (pure) and JobManager (FDS processes, queue, CHID.log,
                  CHID.stop)
+  remote.py      remote target settings, job script, scheduler commands (pure)
+  remoterunner.py submit, follow, stop remote runs over ssh/scp (ADR 0020)
   inputedit.py   set/remove one parameter of an input file (restart, fds_edit_input)
   files.py       list a folder, read and write .fds files (clients without files)
   casebuilder.py room fire input file from a structured description (fds_build_case)

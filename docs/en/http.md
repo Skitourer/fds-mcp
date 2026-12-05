@@ -35,6 +35,12 @@ Clients connect to `http://<host>:<port>/mcp` with `Authorization: Bearer <token
   `fds_edit_input`, `fds_build_case`, `fds_create_variant`, and `fds_run_simulation` for `restart`/`t_end`) and their
   `NAME.fds.bak`, inside the workspace, at most 1 MB each; a file being run or queued
   is not changed; a link planted as the backup name is replaced, not followed.
+  `fds_write_report` writes `report.md` and PNG files in `CHID_report/`; a remote
+  run writes `CHID.job.sh`, `CHID.remote.json` and the outputs copied back, next to
+  the input file.
+- Remote runs reach only the host set by `FDS_MCP_REMOTE_HOST`, with the system's
+  OpenSSH client in batch mode (keys, never passwords); values placed in remote
+  commands are validated and quoted ([Running FDS](running-fds.md#remote-runs)).
 - The server listens on `127.0.0.1` by default, with the MCP SDK's DNS-rebinding
   protection; to expose it on a network, put it behind an HTTPS reverse proxy.
 
