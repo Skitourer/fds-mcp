@@ -13,6 +13,7 @@ nav = [
   { "Install and configure" = "install.md" },
   { "Tools" = "tools.md" },
   { "Running FDS" = "running-fds.md" },
+  { "Vehicle fires" = "vehicle-fires.md" },
   { "HTTP transport and security" = "http.md" },
   { "Deployment" = "deployment.md" },
   { "Architecture" = "architecture.md" },
@@ -39,6 +40,7 @@ nav = [
       { "ADR 0018" = "adr/0018-charts-as-images.md" },
       { "ADR 0019" = "adr/0019-study-report.md" },
       { "ADR 0020" = "adr/0020-remote-runs-over-ssh.md" },
+      { "ADR 0021" = "adr/0021-vehicle-design-fires.md" },
   ] },
 ]
 

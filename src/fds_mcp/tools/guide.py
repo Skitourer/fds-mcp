@@ -19,7 +19,9 @@ def register_guide(mcp: MCPServer) -> None:
             topic: "workflow" (how to use these tools, in which order),
                 "mesh_resolution" (D*/dx, cell size for a given fire),
                 "best_practices" (set-up checklist), "common_errors" (FDS
-                error messages, causes and fixes) or "outputs" (FDS output files).
+                error messages, causes and fixes), "outputs" (FDS output files) or
+                "vehicle_fires" (car fire curve, HF from batteries, sources and
+                limits).
 
         Returns:
             `topic`, `content` (Markdown) and `other_topics`.

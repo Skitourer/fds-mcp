@@ -97,6 +97,7 @@ def test_meshes_split_along_x_and_burner_snapped() -> None:
     assert len(meshes) == 4
     assert meshes[1]["XB"] == [1, 2, 0, 3, 0, 2.5]
     assert built.cells[0] % 4 == 0
+    assert built.burner is not None
     low_x, _, _, high_y = built.burner
     assert low_x == 0 and high_y == pytest.approx(3.0)
     assert (

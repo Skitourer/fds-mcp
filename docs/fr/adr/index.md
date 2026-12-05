@@ -22,3 +22,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0018 – Graphiques renvoyés sous forme d'images](0018-charts-as-images.md)
 - [ADR 0019 – Rapport d'étude](0019-study-report.md)
 - [ADR 0020 – Calculs distants par SSH (Slurm ou direct)](0020-remote-runs-over-ssh.md)
+- [ADR 0021 – Feux de véhicules issus de sources publiques](0021-vehicle-design-fires.md)

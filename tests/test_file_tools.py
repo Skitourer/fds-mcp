@@ -270,6 +270,39 @@ def test_build_case(call: Call, workspace: Path) -> None:
         call("fds_build_case", **{**OFFICE, "path": "c.fds", "title": 'it\'s "x"'})
 
 
+def test_build_case_with_vehicles(call: Call, workspace: Path) -> None:
+    built = call(
+        "fds_build_case",
+        path="park/ev.fds",
+        title="Electric car in a car park",
+        room=[12, 8, 3],
+        cell_size=0.25,
+        fuel="PROPANE",
+        soot_yield=0.1,
+        co_yield=0.05,
+        t_end=4080,
+        vehicles=[{"kind": "car_bev", "x": 4, "y": 4, "battery_kwh": 60}],
+        devices=[{"id": "HF", "quantity": "HYDROGEN FLUORIDE", "x": 6, "y": 4, "z": 2}],
+    )
+    assert built["burner"] is None and built["notes"] == []
+    assert built["vehicles"] == [
+        {
+            "id": "VEHICLE_1",
+            "kind": "car_bev",
+            "xb": [2.0, 6.0, 3.25, 4.75, 0.0, 1.0],
+            "hrrpua_kw_m2": 1333.3,
+            "peak_hrr_kw": 8000.0,
+            "ignition_time_s": 0.0,
+            "curve_end_s": 4080.0,
+            "total_energy_mj": 9523,
+            "hf_kg": 1.2,
+        }
+    ]
+    assert built["validation"]["valid"] is True
+    with pytest.raises(ToolError, match="give a fire, vehicles, or both"):
+        call("fds_build_case", **{**OFFICE, "path": "none.fds", "fire": None})
+
+
 def test_create_variant(call: Call, workspace: Path) -> None:
     call("fds_write_input", path="study/room.fds", content=ROOM)
     variant = call(
