@@ -16,6 +16,9 @@
   block's sides, following the same curve: FDS 6.11.2 became unstable with HRRPUA and
   a species MASS_FLUX on one surface. Values and sources live in `vehicles.py` and the
   guide topic `vehicle_fires`.
+- Update (#90): full-scale INERIS tests (FIVE 2012) measured more HF than the default
+  gave, and HF from combustion cars too. The battery default became 60 mg/Wh and every
+  car releases `body_hf_kg` (default 0.8 kg) more; both cover those tests.
 - Consequences: a car fire case is one tool call; HF can be measured by devices and
   slices; heat and HF totals were checked against a real FDS run. The curve releases
   more heat (9.5 GJ) than recent tests (5.0 to 6.7 GJ) over a shorter time; thermal

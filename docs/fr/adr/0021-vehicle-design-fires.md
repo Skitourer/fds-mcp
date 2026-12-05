@@ -17,6 +17,10 @@
   mesures à l'échelle du véhicule) par les côtés du bloc, selon la même courbe : FDS
   6.11.2 devenait instable avec HRRPUA et un MASS_FLUX d'espèce sur une même surface.
   Valeurs et sources sont dans `vehicles.py` et le thème de guide `vehicle_fires`.
+- Mise à jour (#90) : les essais en vraie grandeur de l'INERIS (FIVE 2012) ont mesuré
+  plus de HF que la valeur par défaut, et du HF aussi pour les voitures thermiques. La
+  valeur de la batterie passe à 60 mg/Wh et chaque voiture dégage en plus `body_hf_kg`
+  (0,8 kg par défaut) ; les deux couvrent ces essais.
 - Conséquences : un cas de feu de voiture tient en un appel d'outil ; le HF se mesure
   par capteurs et coupes ; chaleur et HF totaux ont été vérifiés sur un vrai calcul
   FDS. La courbe dégage plus de chaleur (9,5 GJ) que les essais récents (5,0 à

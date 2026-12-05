@@ -31,15 +31,32 @@ Reference heat release rate curve
   peak was shortest for the combustion cars (fuel tank rupture). Change
   `peak_hrr_kw` or the RAMP (fds_edit_input) for a larger vehicle or a specific test.
 
-Hydrogen fluoride (HF) from Li-ion batteries (`kind` "car_bev")
+Hydrogen fluoride (HF)
 
-- HF released = `battery_kwh` x `hf_mg_per_wh`, spread over time like the HRR curve,
-  emitted from the block's sides as the species `HYDROGEN FLUORIDE`.
-- Default 20 mg/Wh: Larsson et al. 2017 (Scientific Reports 7, 10018) measured 20 to
-  200 mg/Wh of nominal battery energy in Li-ion cell fires. At vehicle scale,
-  Hynynen et al. 2023 measured 120 to 859 g of HF for electric cars of 24 to 50 kWh
-  (11 to 15 g for combustion cars), so 20 mg/Wh (1 kg for 50 kWh) covers those tests;
-  raise it for a sensitivity study.
+- HF released = `body_hf_kg` + `battery_kwh` x `hf_mg_per_wh` (battery for `car_bev`
+  only), spread over time like the HRR curve, emitted from the block's sides as the
+  species `HYDROGEN FLUORIDE`. Set `body_hf_kg` to 0 for no HF from a combustion car.
+- `body_hf_kg` default 0.8 kg: HF from the rest of the car (air-conditioning
+  refrigerant, fluorinated plastics), released by combustion cars too.
+- `hf_mg_per_wh` default 60 mg/Wh of nominal battery energy: Larsson et al. 2017
+  (Scientific Reports 7, 10018) measured 20 to 200 mg/Wh in Li-ion cell fires.
+- Both defaults cover the INERIS full-scale tests (Lecocq et al., FIVE 2012,
+  pp. 183-194, HAL ineris-00973680, Table 1), where the battery added about 56 and
+  28 mg/Wh:
+
+| | Electric 1 | Diesel 1 | Electric 2 | Diesel 2 |
+|---|---|---|---|---|
+| Battery | 16.5 kWh | - | 23.5 kWh | - |
+| Peak HRR | 4.2 MW | 4.8 MW | 4.7 MW | 6.1 MW |
+| Heat released | 6.3 GJ | 6.9 GJ | 8.5 GJ | 10.0 GJ |
+| HF | 1.54 kg | 0.62 kg | 1.47 kg | 0.81 kg |
+| Model with defaults | 1.79 kg | 0.80 kg | 2.21 kg | 0.80 kg |
+
+- Other tests measured much less: Hynynen et al. 2023 found 120 to 859 g for electric
+  cars of 24 to 50 kWh and 11 to 15 g for combustion cars. The defaults are
+  conservative design values; lower them for a sensitivity study.
+- The battery HF peak came 25 to 30 min after ignition in the INERIS tests, in the
+  plateau of the reference curve.
 - Measure it with a device or slice of quantity "HYDROGEN FLUORIDE" (volume fraction,
   mol/mol; x 1e6 for ppm).
 

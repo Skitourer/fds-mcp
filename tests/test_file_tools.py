@@ -295,7 +295,7 @@ def test_build_case_with_vehicles(call: Call, workspace: Path) -> None:
             "ignition_time_s": 0.0,
             "curve_end_s": 4080.0,
             "total_energy_mj": 9523,
-            "hf_kg": 1.2,
+            "hf_kg": 4.4,
         }
     ]
     assert built["validation"]["valid"] is True

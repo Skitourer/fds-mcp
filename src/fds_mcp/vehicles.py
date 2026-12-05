@@ -31,10 +31,19 @@ CAR_LENGTH_M = 4.0
 CAR_WIDTH_M = 1.5
 CAR_HEIGHT_M = 1.0
 # Larsson et al. 2017 (Sci. Rep. 7:10018, CC BY 4.0) measured 20 to 200 mg of HF
-# per Wh of nominal battery energy in Li-ion cell fires. Full electric cars of 24 to
-# 50 kWh released 120 to 859 g (Hynynen et al. 2023, Fire Safety Journal 139:103829,
-# CC BY 4.0), below 20 mg/Wh: the low end of the cell tests already covers them.
-DEFAULT_HF_MG_PER_WH = 20.0
+# per Wh of nominal battery energy in Li-ion cell fires. Full-scale tests give the
+# share of the battery in a whole car: INERIS (Lecocq et al., FIVE 2012, pp. 183-194,
+# HAL ineris-00973680, Table 1) measured 1540 g and 1470 g of HF for electric cars of
+# 16.5 and 23.5 kWh against 621 g and 813 g for the same models with a Diesel engine,
+# so the battery added about 56 and 28 mg/Wh. The default covers both; Hynynen et al.
+# 2023 (Fire Safety Journal 139:103829, CC BY 4.0) measured less, 120 to 859 g for
+# 24 to 50 kWh cars, so the default is a conservative design value.
+DEFAULT_HF_MG_PER_WH = 60.0
+# HF from the rest of the car (air-conditioning refrigerant, fluorinated plastics),
+# released by combustion-engine cars too: 621 g and 813 g in the INERIS 2012 Diesel
+# car tests, rounded up to cover both.
+DEFAULT_BODY_HF_KG = 0.8
+MAX_BODY_HF_KG = 10.0
 MAX_HF_MG_PER_WH = 200.0
 MAX_BATTERY_KWH = 300.0
 # Hynynen et al. 2023: peak HRR and total heat release depended on the scenario and
@@ -64,3 +73,11 @@ def total_energy_mj(peak_kw: float) -> float:
 def hf_mass_kg(battery_kwh: float, hf_mg_per_wh: float) -> float:
     """HF released by a battery of ``battery_kwh`` at ``hf_mg_per_wh``."""
     return battery_kwh * 1000.0 * hf_mg_per_wh * 1e-6
+
+
+def vehicle_hf_kg(
+    body_hf_kg: float, battery_kwh: float | None, hf_mg_per_wh: float
+) -> float:
+    """HF released by a whole car: its body plus its battery, if any."""
+    battery = 0.0 if battery_kwh is None else hf_mass_kg(battery_kwh, hf_mg_per_wh)
+    return body_hf_kg + battery
