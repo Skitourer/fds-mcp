@@ -331,6 +331,7 @@ tests/data/      FDS Verification/Validation inputs, real CSV outputs, synthetic
 docs/en/         documentation source (Zensical, zensical.toml), ADRs in docs/en/adr/
 docs/fr/         French mirror (zensical.fr.toml, built into site/fr/)
 scripts/         build_docs.py (both languages), extract_namelists.py
+paper/           JOSS paper draft (paper.md, paper.bib)
 ```
 
 Business logic stays out of `tools/`; tools only check paths and turn exceptions into
