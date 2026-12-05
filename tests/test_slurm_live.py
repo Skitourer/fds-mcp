@@ -124,5 +124,6 @@ def test_status_of_a_job_already_purged_by_slurm(
     while cluster.run(command).strip():
         assert time.monotonic() < deadline, "Slurm kept the job"
         time.sleep(2)
+    print("PROBE", repr(cluster.run(f"squeue -h -j {job_id} -o %T 2>&1; echo rc=$?")))
     status = _tool(server, "fds_get_status", job_id=case)
     assert status["state"] == "completed", status
