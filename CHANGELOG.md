@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.17.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.16.0...v0.17.0) (2026-12-05)
+
+
+### Features
+
+* plot results and slices as images with fds_plot_results and fds_plot_slice ([#73](https://github.com/Skitourer/fds-mcp-server/issues/73)) ([8a41629](https://github.com/Skitourer/fds-mcp-server/commit/8a41629cdadd4a052c1eb1554c83987590edf99d))
+* run FDS on a remote compute server over SSH (Slurm or direct) ([#78](https://github.com/Skitourer/fds-mcp-server/issues/78)) ([8609108](https://github.com/Skitourer/fds-mcp-server/commit/8609108226023de60ab7a8b0769329792fb07596)), closes [#72](https://github.com/Skitourer/fds-mcp-server/issues/72)
+* site-specific Slurm options and connection guide for remote runs ([#80](https://github.com/Skitourer/fds-mcp-server/issues/80)) ([b52c67c](https://github.com/Skitourer/fds-mcp-server/commit/b52c67cb1c99f6ef7631592edeafb35671448a1f)), closes [#79](https://github.com/Skitourer/fds-mcp-server/issues/79)
+* write a study report next to the case with fds_write_report ([#76](https://github.com/Skitourer/fds-mcp-server/issues/76)) ([7903a26](https://github.com/Skitourer/fds-mcp-server/commit/7903a2610a9321fdb20116c4f8594a7634a4ed8f))
+
+
+### Documentation
+
+* deployment guide for an internal server with Open WebUI and a local model ([#77](https://github.com/Skitourer/fds-mcp-server/issues/77)) ([806bfbb](https://github.com/Skitourer/fds-mcp-server/commit/806bfbb7b7f7cb8a80a7c15de42fb89f752998ec)), closes [#71](https://github.com/Skitourer/fds-mcp-server/issues/71)
+* explain the Windows Firewall prompts of the first parallel run ([#74](https://github.com/Skitourer/fds-mcp-server/issues/74)) ([d50a0a2](https://github.com/Skitourer/fds-mcp-server/commit/d50a0a2d464a76639a56f48980cb5866015a415e))
+
 ## [0.16.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.15.0...v0.16.0) (2026-12-04)
 
 
