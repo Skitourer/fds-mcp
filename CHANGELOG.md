@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.22.0...v0.23.0) (2026-12-05)
+
+
+### Features
+
+* smoke detectors, sprinklers and mechanical vents in fds_build_case ([#101](https://github.com/Skitourer/fds-mcp-server/issues/101)) ([e492516](https://github.com/Skitourer/fds-mcp-server/commit/e492516debb0db7bbe667779e1f1a64b76ba4809)), closes [#82](https://github.com/Skitourer/fds-mcp-server/issues/82)
+
 ## [0.22.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.21.0...v0.22.0) (2026-12-05)
 
 
