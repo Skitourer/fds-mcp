@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.17.0...v0.18.0) (2026-12-05)
+
+
+### Features
+
+* vehicle design fires for combustion and electric cars in fds_build_case ([#88](https://github.com/Skitourer/fds-mcp-server/issues/88)) ([bcc5ed1](https://github.com/Skitourer/fds-mcp-server/commit/bcc5ed142f3aff19bf5e4f307b4ab90205917a99)), closes [#84](https://github.com/Skitourer/fds-mcp-server/issues/84)
+
 ## [0.17.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.16.0...v0.17.0) (2026-12-05)
 
 
