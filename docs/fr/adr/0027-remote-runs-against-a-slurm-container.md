@@ -9,7 +9,9 @@
   `openbcl/fds` épinglée, et lance les tests `slurm` avec les vrais `ssh`, `scp`,
   `sbatch`, `squeue` et `scancel`. La clé est générée dans le job puis jetée. Un seul
   CPU fait attendre un second calcul : l'annulation d'un calcul en file est testée ;
-  un `MinJobAge` court teste l'état d'un calcul que Slurm a déjà oublié.
+  un `MinJobAge` court teste l'état d'un calcul que Slurm a déjà oublié. Slurm 23.11
+  démarre toujours son greffon cgroup : le conteneur jetable tourne donc en mode
+  privilégié avec son propre espace de noms cgroup.
 - Conséquences : soumission, suivi, rapatriement, arrêt propre et annulation sont
   testés à chaque PR, pour environ deux minutes de CI en plus. Un cluster de
   production (MPI sur plusieurs nœuds, règles du site, systèmes de fichiers partagés)

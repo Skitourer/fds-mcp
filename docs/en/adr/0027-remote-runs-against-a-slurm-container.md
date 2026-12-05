@@ -8,7 +8,9 @@
   `openbcl/fds` image, and runs the `slurm` tests through the real `ssh`, `scp`,
   `sbatch`, `squeue` and `scancel`. The key is generated in the job and thrown away.
   One CPU makes a second job wait, so cancelling a pending job is tested; a short
-  `MinJobAge` tests the status of a job Slurm has already forgotten.
+  `MinJobAge` tests the status of a job Slurm has already forgotten. Slurm 23.11 always
+  starts its cgroup plugin, so the throwaway container runs privileged with its own
+  cgroup namespace.
 - Consequences: submission, follow-up, copy back, clean stop and cancel are tested on
   every PR, for about two extra minutes of CI. A production cluster (MPI across nodes,
   site policies, shared file systems) is still not tested.
