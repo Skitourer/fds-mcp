@@ -42,6 +42,9 @@ Les clients se connectent à `http://<hôte>:<port>/mcp` avec
   rebinding du SDK MCP ; pour l'exposer sur un réseau, le placer derrière un reverse
   proxy HTTPS.
 
+Faire tourner fds-mcp pour une équipe sur un serveur de l'entreprise, avec un chat web
+auto-hébergé : voir [Déploiement](deployment.md).
+
 Conception : [ADR 0003](adr/0003-client-neutral-tools-and-http.md),
 [ADR 0007](adr/0007-running-fds-from-the-server.md),
 [ADR 0015](adr/0015-tools-write-input-files.md).
