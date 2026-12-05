@@ -537,3 +537,63 @@ def test_effect_distances_of_a_real_run(fds_executable: str, tmp_path: Path) -> 
     assert peaks == sorted(peaks, reverse=True) and peaks[0] > 3.0
     three = effects["thresholds"][0]["sectors"][0]
     assert three["direction_deg"] == 0.0 and three["distance_m"] is not None
+
+
+def test_detection_sprinkler_and_extraction_run(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    sprinkler = {"id": "SPR_1", "x": 2.6, "y": 2, "z": 2.9, "flow_rate_l_min": 60}
+    built = _tool(
+        server,
+        "fds_build_case",
+        path="office.fds",
+        title="Detection, sprinkler and extraction",
+        room=[4, 4, 3],
+        cell_size=0.2,
+        fire={"x": 2, "y": 2, "side": 0.8, "hrr_kw": 640},
+        fuel="PROPANE",
+        soot_yield=0.1,
+        co_yield=0.02,
+        t_end=12,
+        detectors=[{"id": "SD_1", "x": 3, "y": 2, "z": 2.9}],
+        sprinklers=[{**sprinkler, "drop_diameter_um": 1000, "drop_speed_m_s": 5}],
+        mechanical_vents=[
+            {
+                "id": "EXTRACT_1",
+                "kind": "extraction",
+                "face": "ceiling",
+                "start": 0.4,
+                "end": 1,
+                "low": 0.4,
+                "high": 1,
+                "flow_m3_s": 0.5,
+                "detector_id": "SD_1",
+            }
+        ],
+    )
+    assert built["validation"]["valid"], built["validation"]
+    _tool(server, "fds_run_simulation", path="office.fds")
+    done = _status_until(
+        server, "office.fds", lambda s: s["state"] not in ("queued", "running")
+    )
+    assert done["state"] == "completed", done
+    results = _tool(server, "fds_read_results", directory=".", chid="office")
+    switched = {item["id"] for item in results["activations"] if item["activated"]}
+    assert {"SD_1", "SPR_1"} <= switched
+    # The case without extraction is a variant.
+    variant = _tool(
+        server,
+        "fds_create_variant",
+        source="office.fds",
+        path="office_no_extraction.fds",
+        changes=[
+            {
+                "group": "SURF",
+                "parameter": "VOLUME_FLOW",
+                "value": 0,
+                "record_id": "EXTRACT_1",
+            }
+        ],
+    )
+    assert variant["validation"]["valid"], variant["validation"]

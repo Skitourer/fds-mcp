@@ -366,3 +366,47 @@ def test_build_outdoor_case_with_wind(call: Call, workspace: Path) -> None:
     assert report["assumptions"]
     text = (workspace / "study" / "yard.fds").read_text(encoding="utf-8")
     assert "&WIND SPEED=4, DIRECTION=270, L=100000, Z_0=0.03, Z_REF=10 /" in text
+
+
+def test_build_case_with_protection(call: Call, workspace: Path) -> None:
+    report = call(
+        "fds_build_case",
+        path="study/protected.fds",
+        title="Office with smoke control",
+        room=[4, 4, 3],
+        cell_size=0.2,
+        fuel="PROPANE",
+        soot_yield=0.1,
+        co_yield=0.02,
+        t_end=60,
+        fire={"x": 2, "y": 2, "side": 0.8, "hrr_kw": 640},
+        detectors=[{"id": "SD_1", "x": 3, "y": 2, "z": 2.9}],
+        sprinklers=[
+            {
+                "id": "SPR_1",
+                "x": 2.6,
+                "y": 2,
+                "z": 2.9,
+                "flow_rate_l_min": 60,
+                "drop_diameter_um": 1000,
+                "drop_speed_m_s": 5,
+            }
+        ],
+        mechanical_vents=[
+            {
+                "id": "EXTRACT_1",
+                "kind": "extraction",
+                "face": "ceiling",
+                "start": 0.4,
+                "end": 1,
+                "low": 0.4,
+                "high": 1,
+                "flow_m3_s": 0.5,
+                "detector_id": "SD_1",
+            }
+        ],
+    )
+    assert report["validation"]["valid"]
+    assert any("CHAMBER OBSCURATION" in item for item in report["assumptions"])
+    text = (workspace / "study" / "protected.fds").read_text(encoding="utf-8")
+    assert "&VENT ID='EXTRACT_1'" in text

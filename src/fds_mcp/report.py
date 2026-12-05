@@ -30,7 +30,13 @@ from .hrrcheck import check_case
 from .outfile import parse_out_file
 from .parser import FDSParseError, NamelistRecord, parse_file
 from .plots import PlotError, plot_effect_map, plot_plane, plot_results
-from .results import Crossing, ResultsError, is_local_file, read_fds_csv
+from .results import (
+    Crossing,
+    ResultsError,
+    is_local_file,
+    read_activations,
+    read_fds_csv,
+)
 from .slices import load_index, read_plane
 from .summary import summarize_records
 from .tenability import (
@@ -137,6 +143,7 @@ def build_report(
     _checks_section(builder, runs, records)
     _hrr_section(builder, runs, limits)
     _device_sections(builder, runs, limits)
+    _activation_section(builder, runs)
     aset = _tenability_section(builder, runs, tenability)
     _effects_section(builder, runs, effects)
     _slice_section(builder, runs[0])
@@ -451,6 +458,35 @@ def _aset_cell(result: dict[str, object]) -> str:
     if aset is None:
         return f"> {_number(result['end_time_s'])}"
     return f"**{_number(aset)}**"
+
+
+MAX_ACTIVATIONS_SHOWN = 10
+
+
+def _activation_section(builder: _Builder, runs: list[ReportRun]) -> None:
+    """Detectors, sprinklers and timers that switched on, from CHID_devc_ctrl_log.csv."""
+    found = [
+        (item.run, log)
+        for item in runs
+        if (log := read_activations(item.run.directory, item.run.chid))
+    ]
+    if not found:
+        return
+    builder.add(
+        "## Activations",
+        "",
+        "| Run | Time (s) | Type | ID | Value |",
+        "|---|---|---|---|---|",
+    )
+    for run, log in found:
+        switched = [entry for entry in log if entry["activated"]]
+        for entry in switched[:MAX_ACTIVATIONS_SHOWN]:
+            value = f"{_number(entry['value'])} {entry['unit']}".strip()
+            builder.add(
+                f"| {run.label} | {_number(entry['time_s'])} | {entry['type']} | "
+                f"{entry['id']} | {value} |"
+            )
+    builder.add("")
 
 
 def _device_columns(run: Run) -> list[str]:
