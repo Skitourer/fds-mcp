@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.21.0...v0.22.0) (2026-12-05)
+
+
+### Features
+
+* thermal and toxic effect distances with fds_effect_distances ([#99](https://github.com/Skitourer/fds-mcp-server/issues/99)) ([871ce2a](https://github.com/Skitourer/fds-mcp-server/commit/871ce2ad1ab2fa10ad2abd4e40e4bb4b1d4d3c1b)), closes [#85](https://github.com/Skitourer/fds-mcp-server/issues/85)
+
 ## [0.21.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.20.0...v0.21.0) (2026-12-05)
 
 
