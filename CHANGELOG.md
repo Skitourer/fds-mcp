@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.19.0...v0.20.0) (2026-12-05)
+
+
+### Features
+
+* tenability criteria and ASET with fds_check_tenability ([#96](https://github.com/Skitourer/fds-mcp-server/issues/96)) ([bf5949d](https://github.com/Skitourer/fds-mcp-server/commit/bf5949dc33f047ed4ee7b73d75180a329ab61b5f)), closes [#81](https://github.com/Skitourer/fds-mcp-server/issues/81)
+
+
+### Documentation
+
+* add CITATION.cff and the Zenodo DOI ([#94](https://github.com/Skitourer/fds-mcp-server/issues/94)) ([1e434fb](https://github.com/Skitourer/fds-mcp-server/commit/1e434fbe3187644eae2417c90e9f2660316d3094))
+
 ## [0.19.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.18.0...v0.19.0) (2026-12-05)
 
 
