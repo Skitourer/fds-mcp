@@ -25,7 +25,7 @@ RUN useradd --create-home --shell /bin/bash fds \
     && ssh-keygen -A \
     && mkdir -p /run/sshd
 
-COPY slurm.conf /etc/slurm/slurm.conf
+COPY slurm.conf cgroup.conf /etc/slurm/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
 EXPOSE 22
