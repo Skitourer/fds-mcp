@@ -82,7 +82,9 @@ jobs:
       - run: uv run pytest -m slurm -p no:cacheprovider -rs
       - name: Slurm logs
         if: failure()
-        run: docker exec slurm tail -n 50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log
+        run: |
+          docker logs slurm || true
+          docker exec slurm tail -n 50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
 
   docs:
     name: Docs

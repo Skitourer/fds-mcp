@@ -6,7 +6,7 @@ FROM openbcl/fds:6.11.2@sha256:a42ec854526830fbd2d19dfe4a017d60cfd002d37880a3f9d
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         munge openssh-server slurm-wlm \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \n    && (test -f /etc/munge/munge.key || mungekey --create)
 
 # FDS moves out of /root so that a normal user can run it; the profile script plays
 # the role of a site's "module load fds".
