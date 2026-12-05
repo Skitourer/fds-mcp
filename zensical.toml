@@ -15,6 +15,7 @@ nav = [
   { "Running FDS" = "running-fds.md" },
   { "Vehicle fires" = "vehicle-fires.md" },
   { "Tenability and ASET" = "tenability.md" },
+  { "Open-air fires and wind" = "outdoor.md" },
   { "HTTP transport and security" = "http.md" },
   { "Deployment" = "deployment.md" },
   { "Architecture" = "architecture.md" },
@@ -43,6 +44,7 @@ nav = [
       { "ADR 0020" = "adr/0020-remote-runs-over-ssh.md" },
       { "ADR 0021" = "adr/0021-vehicle-design-fires.md" },
       { "ADR 0022" = "adr/0022-tenability-and-aset.md" },
+      { "ADR 0023" = "adr/0023-open-air-domains-and-wind.md" },
   ] },
 ]
 

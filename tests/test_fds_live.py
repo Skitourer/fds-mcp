@@ -472,3 +472,33 @@ def test_tenability_reads_real_fds_devices(fds_executable: str, tmp_path: Path) 
         "XYZ=0.5,0.5,0.8",
     }
     assert report["end_time_s"] == pytest.approx(3.0, abs=0.1)
+
+
+def test_outdoor_case_with_wind_runs(fds_executable: str, tmp_path: Path) -> None:
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    built = _tool(
+        server,
+        "fds_build_case",
+        path="yard.fds",
+        title="Burner in the wind",
+        room=[4, 2, 2],
+        cell_size=0.2,
+        fire={"x": 1.5, "y": 1, "side": 0.4, "hrr_kw": 50},
+        fuel="PROPANE",
+        soot_yield=0.024,
+        co_yield=0.005,
+        t_end=3,
+        devices=[{"id": "V_UP", "quantity": "VELOCITY", "x": 0.3, "y": 1, "z": 1}],
+        outdoor=True,
+        wind={"speed_m_s": 3, "direction_deg": 270},
+    )
+    assert built["validation"]["valid"], built["validation"]
+    assert "domain_check" in built
+    _tool(server, "fds_run_simulation", path="yard.fds")
+    done = _status_until(
+        server, "yard.fds", lambda s: s["state"] not in ("queued", "running")
+    )
+    assert done["state"] == "completed", done
+    # Upwind of the fire the flow is the wind FDS blows in through the open sides.
+    series = read_results(tmp_path, "yard", kinds=("devc",), column="V_UP")["series"]
+    assert series["points"][-1][1] == pytest.approx(3.0, abs=0.5)  # type: ignore[index]
