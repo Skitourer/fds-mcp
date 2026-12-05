@@ -14,6 +14,7 @@ nav = [
   { "Outils" = "tools.md" },
   { "Lancer FDS" = "running-fds.md" },
   { "Transport HTTP et sécurité" = "http.md" },
+  { "Déploiement" = "deployment.md" },
   { "Architecture" = "architecture.md" },
   { "Contribuer" = "contributing.md" },
   { "Décisions (ADR)" = [

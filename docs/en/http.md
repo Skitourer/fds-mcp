@@ -38,6 +38,9 @@ Clients connect to `http://<host>:<port>/mcp` with `Authorization: Bearer <token
 - The server listens on `127.0.0.1` by default, with the MCP SDK's DNS-rebinding
   protection; to expose it on a network, put it behind an HTTPS reverse proxy.
 
+Running fds-mcp for a team on a company server, with a self-hosted web chat: see
+[Deployment](deployment.md).
+
 Design: [ADR 0003](adr/0003-client-neutral-tools-and-http.md),
 [ADR 0007](adr/0007-running-fds-from-the-server.md),
 [ADR 0015](adr/0015-tools-write-input-files.md).
