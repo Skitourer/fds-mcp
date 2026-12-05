@@ -82,6 +82,7 @@ testpaths = ["tests"]
 addopts = "--tb=short"
 markers = [
     "fds: runs a real FDS executable (FDS_EXECUTABLE or fds on PATH); skipped without one",
+    "slurm: runs FDS on a real Slurm cluster (FDS_MCP_REMOTE_HOST, see ci/slurm); skipped without one",
 ]
 
 [tool.coverage.run]
