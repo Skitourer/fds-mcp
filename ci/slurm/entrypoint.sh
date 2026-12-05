@@ -8,7 +8,8 @@ trap 'tail -n 30 /var/log/slurm/*.log >&2' ERR
 # shell to a child cgroup, then delegate every controller (as docker-in-docker does).
 mkdir -p /sys/fs/cgroup/init
 echo $$ > /sys/fs/cgroup/init/cgroup.procs
-sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers     > /sys/fs/cgroup/cgroup.subtree_control
+sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers \
+    > /sys/fs/cgroup/cgroup.subtree_control
 
 install -o fds -m 600 /keys/authorized_keys /home/fds/.ssh/authorized_keys
 # /run is empty in a fresh container: munged needs its socket folder.
