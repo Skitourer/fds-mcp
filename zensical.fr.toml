@@ -35,6 +35,8 @@ nav = [
       { "ADR 0015" = "adr/0015-tools-write-input-files.md" },
       { "ADR 0016" = "adr/0016-case-builder.md" },
       { "ADR 0017" = "adr/0017-case-variants.md" },
+      { "ADR 0018" = "adr/0018-charts-as-images.md" },
+      { "ADR 0019" = "adr/0019-study-report.md" },
   ] },
 ]
 
