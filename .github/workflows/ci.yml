@@ -82,7 +82,7 @@ jobs:
           done
           docker logs slurm
           exit 1
-      - run: uv run pytest -m slurm -p no:cacheprovider -rs -s
+      - run: uv run pytest -m slurm -p no:cacheprovider -rs
       - name: Slurm logs
         if: failure()
         run: |
