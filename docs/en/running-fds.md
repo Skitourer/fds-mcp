@@ -17,6 +17,11 @@ On Windows, start the server from a shell where `fds` works (the FDS command pro
 after `fdsinit`) so that FDS and Intel MPI find their libraries. Otherwise FDS exits at
 once and `fds_get_status` reports `failed` with the missing library in `errors`.
 
+The first parallel run (`mpi_processes > 1`) on Windows opens two Windows Firewall
+prompts, for `mpiexec.exe` and `hydra_pmi_proxy.exe` (Intel MPI, in the `bin\mpi`
+folder of FDS): the MPI processes talk to each other over network ports, even on one
+computer. Allowing them on private networks is enough; Windows does not ask again.
+
 ## Before the start
 
 The run is refused, with the reason and the fix, when:
