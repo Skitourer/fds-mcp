@@ -5,6 +5,7 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 
 from ..config import Settings
+from ..remoterunner import RemoteRunner, SshCluster
 from ..runner import JobManager
 from .builder import register_builder_tools
 from .comparison import register_comparison_tools
@@ -38,5 +39,10 @@ def register_tools(mcp: MCPServer, settings: Settings) -> None:
     register_slice_tools(mcp, paths)
     register_plot_tools(mcp, paths)
     register_report_tools(mcp, paths)
-    register_simulation_tools(mcp, paths, manager)
+    remote = (
+        RemoteRunner(settings.remote, SshCluster(settings.remote))
+        if settings.remote is not None
+        else None
+    )
+    register_simulation_tools(mcp, paths, manager, remote)
     register_guide(mcp)

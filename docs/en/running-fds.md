@@ -67,6 +67,41 @@ once and compared with `fds_compare_results` once done.
 - `fds_stop_simulation` creates `CHID.stop`; FDS checks it at each time step, writes its
   outputs and a restart file, then ends. A run that ignores it must be stopped by hand.
 
+## Remote runs
+
+Large cases can run on a compute server (an HPC cluster with Slurm, or a big machine
+reached over SSH) instead of the machine of the MCP server. The target is configured on
+the server only:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FDS_MCP_REMOTE_HOST` | none (no remote target) | SSH destination: `user@host` or an alias of `~/.ssh/config`. |
+| `FDS_MCP_REMOTE_DIR` | required | Absolute folder on the remote server; each local case folder gets a subfolder. |
+| `FDS_MCP_REMOTE_SCHEDULER` | `slurm` | `slurm` (`sbatch`, `squeue`, `scancel`) or `ssh` (started with `nohup`). |
+| `FDS_MCP_REMOTE_SETUP` | none | Shell line run before FDS, e.g. `module load fds/6.11.2`. |
+| `FDS_MCP_REMOTE_FDS`, `FDS_MCP_REMOTE_MPIEXEC` | `fds`, `mpiexec` | Commands on the remote server. |
+| `FDS_MCP_SLURM_PARTITION`, `FDS_MCP_SLURM_ACCOUNT` | none | Slurm partition and account of the jobs. |
+| `FDS_MCP_SSH`, `FDS_MCP_SCP` | `ssh`, `scp` | OpenSSH clients, with options if needed (`ssh -F /path/config`). |
+
+SSH runs in batch mode: the key (or an SSH agent) must let
+`ssh -o BatchMode=yes <host>` connect without a password, from the account that runs
+the MCP server. Hosts and commands are never chosen by the client.
+
+- `fds_run_simulation(path, target="remote", wall_time_min=…, mpi_processes=…)` writes
+  `CHID.job.sh` next to the input (Slurm directives, setup line, `OMP_NUM_THREADS`,
+  `mpiexec -n N fds`), uploads it with the input file, submits it and saves the job in
+  `CHID.remote.json`. The CPU count of the MCP server does not limit remote runs; the
+  scheduler refuses a job too large for the cluster. Inputs with `&CATF` are refused
+  (only the input file is uploaded).
+- `fds_get_status` asks the scheduler: `queued` while the job waits, then `running`;
+  the text outputs (`.out`, `_steps.csv`, `_hrr.csv`, `_devc.csv`, `.log`) are copied
+  back at each call, every `CHID*` output once the job has ended. A job that ends
+  without FDS's final message (time limit, node failure) is `failed`. The result,
+  chart and report tools then read the copied files.
+- `fds_stop_simulation` cancels a waiting job, or creates `CHID.stop` remotely.
+- The remote folder is kept: a restart (`restart=true`) finds its restart files there.
+  `CHID.remote.json` keeps the job across server restarts.
+
 ## Restarting a run
 
 FDS resumes a run from its `CHID_n.restart` files (one per mesh, written when the run is
@@ -82,4 +117,5 @@ stopped or every `DT_RESTART` s) when the input file has `&MISC RESTART=.TRUE.`.
   reads the last run and takes the end time from the input file.
 
 Design: [ADR 0007](adr/0007-running-fds-from-the-server.md),
-[ADR 0012](adr/0012-restart-edits-the-input-file.md).
+[ADR 0012](adr/0012-restart-edits-the-input-file.md),
+[ADR 0020](adr/0020-remote-runs-over-ssh.md).

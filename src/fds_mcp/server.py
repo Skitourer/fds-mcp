@@ -23,6 +23,8 @@ INSTRUCTIONS = (
     "fds_compare_results compares runs (mesh sensitivity, variants); "
     "fds_plot_results and fds_plot_slice show curves and slice maps as images; "
     "fds_write_report writes a study report (Markdown and charts) at the end. "
+    "fds_run_simulation with target 'remote' runs on the compute server set up "
+    "on this server (Slurm or SSH); status, stop and results work the same. "
     "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
     "best_practices, common_errors, outputs). Clients without file access use "
     "fds_list_files, fds_read_input, fds_write_input and fds_edit_input to create and "

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from .remote import RemoteSettings, remote_settings
+
 FDS_EXECUTABLE_ENV = "FDS_EXECUTABLE"
 MPIEXEC_ENV = "FDS_MPIEXEC"
 MAX_JOBS_ENV = "FDS_MCP_MAX_JOBS"
@@ -21,12 +23,14 @@ class Settings:
     ``fds_command`` / ``mpiexec_command``: programs that start FDS and MPI runs; empty
     means ``fds`` / ``mpiexec`` on the PATH. Only the server sets them, never a client.
     ``max_jobs``: FDS runs allowed at the same time.
+    ``remote``: the remote compute target (SSH, Slurm), None when not configured.
     """
 
     workspace: Path | None = None
     fds_command: tuple[str, ...] = ()
     mpiexec_command: tuple[str, ...] = ()
     max_jobs: int = 1
+    remote: RemoteSettings | None = None
 
     def __post_init__(self) -> None:
         """Store the workspace as an absolute, symlink-free path; check max_jobs."""
@@ -48,6 +52,7 @@ def execution_settings(workspace: Path | None) -> Settings:
         fds_command=(executable,) if executable else (),
         mpiexec_command=(mpiexec,) if mpiexec else (),
         max_jobs=int(max_jobs),
+        remote=remote_settings(os.environ),
     )
 
 

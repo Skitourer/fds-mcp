@@ -21,3 +21,4 @@ Architecture decision records: context, decision, consequences and rejected alte
 - [ADR 0017 – Case variants](0017-case-variants.md)
 - [ADR 0018 – Charts returned as images](0018-charts-as-images.md)
 - [ADR 0019 – Study report](0019-study-report.md)
+- [ADR 0020 – Remote runs over SSH (Slurm or direct)](0020-remote-runs-over-ssh.md)

@@ -77,6 +77,44 @@ la comparer avec `fds_compare_results`.
   ses sorties et un fichier de reprise, puis s'arrête. Un calcul qui l'ignore doit être
   arrêté à la main.
 
+## Calculs distants
+
+Les gros cas peuvent tourner sur un serveur de calcul (un cluster HPC avec Slurm, ou une
+grosse machine atteinte en SSH) plutôt que sur la machine du serveur MCP. La cible se
+configure sur le serveur seulement :
+
+| Variable | Défaut | Signification |
+|---|---|---|
+| `FDS_MCP_REMOTE_HOST` | aucune (pas de cible distante) | Destination SSH : `utilisateur@hôte` ou un alias de `~/.ssh/config`. |
+| `FDS_MCP_REMOTE_DIR` | obligatoire | Dossier absolu sur le serveur distant ; chaque dossier de cas local y a un sous-dossier. |
+| `FDS_MCP_REMOTE_SCHEDULER` | `slurm` | `slurm` (`sbatch`, `squeue`, `scancel`) ou `ssh` (lancé avec `nohup`). |
+| `FDS_MCP_REMOTE_SETUP` | aucune | Ligne shell exécutée avant FDS, par exemple `module load fds/6.11.2`. |
+| `FDS_MCP_REMOTE_FDS`, `FDS_MCP_REMOTE_MPIEXEC` | `fds`, `mpiexec` | Commandes sur le serveur distant. |
+| `FDS_MCP_SLURM_PARTITION`, `FDS_MCP_SLURM_ACCOUNT` | aucune | Partition et compte Slurm des jobs. |
+| `FDS_MCP_SSH`, `FDS_MCP_SCP` | `ssh`, `scp` | Clients OpenSSH, avec des options si besoin (`ssh -F /chemin/config`). |
+
+SSH fonctionne en mode batch : la clé (ou un agent SSH) doit permettre à
+`ssh -o BatchMode=yes <hôte>` de se connecter sans mot de passe, depuis le compte qui
+fait tourner le serveur MCP. Les hôtes et les commandes ne sont jamais choisis par le
+client.
+
+- `fds_run_simulation(path, target="remote", wall_time_min=…, mpi_processes=…)` écrit
+  `CHID.job.sh` à côté du fichier d'entrée (directives Slurm, ligne de préparation,
+  `OMP_NUM_THREADS`, `mpiexec -n N fds`), l'envoie avec le fichier d'entrée, le soumet
+  et enregistre le job dans `CHID.remote.json`. Le nombre de processeurs du serveur MCP
+  ne limite pas les calculs distants ; l'ordonnanceur refuse un job trop gros pour le
+  cluster. Les fichiers avec `&CATF` sont refusés (seul le fichier d'entrée est
+  envoyé).
+- `fds_get_status` interroge l'ordonnanceur : `queued` tant que le job attend, puis
+  `running` ; les sorties texte (`.out`, `_steps.csv`, `_hrr.csv`, `_devc.csv`, `.log`)
+  sont rapatriées à chaque appel, toutes les sorties `CHID*` une fois le job terminé. Un
+  job qui se termine sans le message final de FDS (limite de temps, panne de nœud) est
+  `failed`. Les outils de résultats, de graphiques et de rapport lisent ensuite les
+  fichiers rapatriés.
+- `fds_stop_simulation` annule un job en attente, ou crée `CHID.stop` à distance.
+- Le dossier distant est conservé : une reprise (`restart=true`) y retrouve ses fichiers
+  de reprise. `CHID.remote.json` garde le job d'un redémarrage du serveur à l'autre.
+
 ## Reprendre un calcul
 
 FDS reprend un calcul à partir de ses fichiers `CHID_n.restart` (un par maillage,
@@ -94,4 +132,5 @@ contient `&MISC RESTART=.TRUE.`.
   lit le dernier calcul et prend le temps de fin dans le fichier d'entrée.
 
 Conception : [ADR 0007](adr/0007-running-fds-from-the-server.md),
-[ADR 0012](adr/0012-restart-edits-the-input-file.md).
+[ADR 0012](adr/0012-restart-edits-the-input-file.md),
+[ADR 0020](adr/0020-remote-runs-over-ssh.md).
