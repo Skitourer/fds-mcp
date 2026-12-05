@@ -20,7 +20,7 @@ from .comparison import run_of_input
 from .paths import PathPolicy, check_chid
 
 
-def _chart_result(chart: Chart, extra: dict[str, object]) -> CallToolResult:
+def chart_result(chart: Chart, extra: dict[str, object]) -> CallToolResult:
     """The summary as text, then the image."""
     summary = {**chart.summary, **extra}
     return CallToolResult(
@@ -87,7 +87,7 @@ def register_plot_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             )
         except (PlotError, ComparisonError, FDSParseError, LaunchError) as error:
             raise ToolError(str(error)) from error
-        return _chart_result(chart, {})
+        return chart_result(chart, {})
 
     @tool(mcp, title="Plot an FDS slice (image)", annotations=READ_ONLY)
     def fds_plot_slice(
@@ -130,6 +130,6 @@ def register_plot_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             chart = plot_plane(plane, value_min, value_max)
         except (PlotError, ResultsError) as error:
             raise ToolError(str(error)) from error
-        return _chart_result(
+        return chart_result(
             chart, {"slice": slice_number, "directory": paths.display(folder)}
         )

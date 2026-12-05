@@ -25,3 +25,4 @@ Architecture decision records: context, decision, consequences and rejected alte
 - [ADR 0021 – Vehicle design fires from public sources](0021-vehicle-design-fires.md)
 - [ADR 0022 – Tenability criteria and ASET](0022-tenability-and-aset.md)
 - [ADR 0023 – Open-air domains and wind in the case builder](0023-open-air-domains-and-wind.md)
+- [ADR 0024 – Effect distances from target devices](0024-effect-distances.md)

@@ -16,6 +16,7 @@ nav = [
   { "Vehicle fires" = "vehicle-fires.md" },
   { "Tenability and ASET" = "tenability.md" },
   { "Open-air fires and wind" = "outdoor.md" },
+  { "Effect distances" = "effects.md" },
   { "HTTP transport and security" = "http.md" },
   { "Deployment" = "deployment.md" },
   { "Architecture" = "architecture.md" },
@@ -45,6 +46,7 @@ nav = [
       { "ADR 0021" = "adr/0021-vehicle-design-fires.md" },
       { "ADR 0022" = "adr/0022-tenability-and-aset.md" },
       { "ADR 0023" = "adr/0023-open-air-domains-and-wind.md" },
+      { "ADR 0024" = "adr/0024-effect-distances.md" },
   ] },
 ]
 

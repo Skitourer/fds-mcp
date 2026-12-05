@@ -9,6 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from ..comparison import ComparisonError
 from ..config import package_version
+from ..effects import EffectSettings
 from ..parser import FDSParseError
 from ..plots import PlotError
 from ..report import (
@@ -41,6 +42,7 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         title: str | None = None,
         thresholds: list[Threshold] | None = None,
         tenability: TenabilityThresholds | None = None,
+        effects: EffectSettings | None = None,
     ) -> dict[str, object]:
         """Write a Markdown study report with PNG charts for 1 to 4 finished runs.
 
@@ -50,7 +52,9 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         D*/dx), the input checks, how the run ended, the HRR against the prescribed
         HRR, then curves and tables for the HRR and every device (up to 8) across
         the runs, the tenability criteria and ASET of each run (as
-        fds_check_tenability, with the limits and assumptions used), maps of the
+        fds_check_tenability, with the limits and assumptions used), the effect
+        distances of runs with target devices (as fds_effect_distances, with a
+        map), maps of the
         plane slices of the main case at its last output time, and the points to
         check. It is written in the folder CHID_report next to
         the main case (report.md and PNG files), replacing an earlier report there.
@@ -66,6 +70,11 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 "temperature_c": 60, "radiant_flux_kw_m2": 2.5, "fed": 0.3,
                 "fec": 0.3, "irritant_ppm": {"HF": 500, ...}}; give only those to
                 change.
+            effects: thresholds of the effect distances section, written for
+                runs with target devices (as fds_effect_distances): default
+                {"thermal_kw_m2": [3, 5, 8], "toxic": [], "sectors": 8};
+                toxic values have no default, e.g. [{"gas": "HF", "ppm": ...,
+                "duration_min": 30, "label": "HF SEI 30 min"}].
 
         Returns:
             `report` (path of report.md), `files` written, a `summary` (runs and
@@ -88,6 +97,7 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 title=title,
                 thresholds=thresholds,
                 tenability=tenability,
+                effects=effects,
             )
             written = save_report(report, report_folder(runs[0].run))
         except (

@@ -309,6 +309,7 @@ src/fds_mcp/
   plots.py       PNG charts: curves over time, plane slice maps (fds_plot_results,
                  fds_plot_slice)
   tenability.py  tenability criteria, FED/FEC, ASET (fds_check_tenability)
+  effects.py     thermal and toxic effect distances (fds_effect_distances)
   report.py      study report: Markdown and charts of 1 to 4 runs (fds_write_report)
   outfile.py     CHID.out parser (for fds_get_status)
   steps.py       speed and remaining time from CHID_steps.csv (fds_get_status)

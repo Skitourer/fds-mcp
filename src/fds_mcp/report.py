@@ -15,12 +15,21 @@ from pathlib import Path
 from typing import cast
 
 from .comparison import ComparisonError, Run, find_column
+from .effects import (
+    ASSUMPTIONS as EFFECT_ASSUMPTIONS,
+)
+from .effects import (
+    EffectsError,
+    EffectSettings,
+    assess_run_effects,
+    check_settings,
+)
 from .fires import characteristic_diameter, find_fires, fire_cell_size
 from .geometry import build_domain
 from .hrrcheck import check_case
 from .outfile import parse_out_file
 from .parser import FDSParseError, NamelistRecord, parse_file
-from .plots import PlotError, plot_plane, plot_results
+from .plots import PlotError, plot_effect_map, plot_plane, plot_results
 from .results import Crossing, ResultsError, is_local_file, read_fds_csv
 from .slices import load_index, read_plane
 from .summary import summarize_records
@@ -97,6 +106,7 @@ def build_report(
     title: str | None = None,
     thresholds: list[Threshold] | None = None,
     tenability: Thresholds | None = None,
+    effects: EffectSettings | None = None,
 ) -> StudyReport:
     """Assemble the report of a study; ``generated`` is the date shown in it."""
     if not 1 <= len(runs) <= MAX_RUNS:
@@ -106,6 +116,11 @@ def build_report(
     try:
         check_thresholds(tenability)
     except TenabilityError as error:
+        raise ReportError(str(error)) from error
+    effects = effects or EffectSettings()
+    try:
+        check_settings(effects)
+    except EffectsError as error:
         raise ReportError(str(error)) from error
     records = [_records(item) for item in runs]
     builder = _Builder()
@@ -123,6 +138,7 @@ def build_report(
     _hrr_section(builder, runs, limits)
     _device_sections(builder, runs, limits)
     aset = _tenability_section(builder, runs, tenability)
+    _effects_section(builder, runs, effects)
     _slice_section(builder, runs[0])
     if builder.notes:
         builder.add("## Points to check", "", *[f"- {note}" for note in builder.notes])
@@ -357,6 +373,68 @@ def _tenability_section(
         "",
     )
     return asets
+
+
+def _effects_section(
+    builder: _Builder, runs: list[ReportRun], settings: EffectSettings
+) -> None:
+    """Effect distances of the runs that have target devices, map of the first."""
+    rows: list[str] = []
+    figure: tuple[bytes, str] | None = None
+    for item in runs:
+        run = item.run
+        try:
+            result = assess_run_effects(
+                run.directory, run.chid, item.input_file, settings
+            )
+        except EffectsError as error:
+            if "no burning surface" in str(error):
+                builder.notes.append(
+                    f"{run.label}: effect distances not assessed, {error}"
+                )
+            continue
+        thresholds = cast(list[dict[str, object]], result["thresholds"])
+        assessed = [entry for entry in thresholds if entry["sectors"]]
+        if not assessed:
+            continue
+        for entry in assessed:
+            rows.append(f"| {run.label} | {entry['label']} | {_farthest(entry)} |")
+        if figure is None:
+            chart = plot_effect_map(result, f"Effect distances: {run.chid}")
+            figure = (chart.png, run.label)
+    if not rows or figure is None:
+        return
+    builder.add(
+        "## Effect distances",
+        "",
+        "Farthest distance (m, from the fire origin) at which each threshold is "
+        'reached, and its direction (degrees from +x towards +y); "+" when the '
+        "farthest device still reaches it. Thermal thresholds: "
+        f"{', '.join(f'{value:g}' for value in sorted(settings.thermal_kw_m2))} kW/m² "
+        "(arrêté du 29 septembre 2005).",
+        "",
+        "| Run | Threshold | Distance (direction) |",
+        "|---|---|---|",
+        *rows,
+        "",
+    )
+    builder.image("effects.png", figure[0], f"Effect distances, {figure[1]}")
+    builder.add(
+        "Assumptions (reviewed by the engineer):",
+        "",
+        *[f"- {assumption}" for assumption in EFFECT_ASSUMPTIONS],
+        "",
+    )
+
+
+def _farthest(entry: dict[str, object]) -> str:
+    sectors = cast(list[dict[str, object]], entry["sectors"])
+    reached = [sector for sector in sectors if sector["distance_m"] is not None]
+    if not reached:
+        return "not reached at any device"
+    far = max(reached, key=lambda sector: float(str(sector["distance_m"])))
+    plus = "+" if far["beyond_last_device"] else ""
+    return f"{_number(far['distance_m'])}{plus} ({_number(far['direction_deg'])}°)"
 
 
 def _criterion_cell(criterion: dict[str, object]) -> str:
