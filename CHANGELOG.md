@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.18.0...v0.19.0) (2026-12-05)
+
+
+### Features
+
+* raise the vehicle HF defaults to cover INERIS full-scale tests ([#91](https://github.com/Skitourer/fds-mcp-server/issues/91)) ([c9346ad](https://github.com/Skitourer/fds-mcp-server/commit/c9346ad3f1c12656e00a9cbb26d7bd12bec36c92)), closes [#90](https://github.com/Skitourer/fds-mcp-server/issues/90)
+
 ## [0.18.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.17.0...v0.18.0) (2026-12-05)
 
 
