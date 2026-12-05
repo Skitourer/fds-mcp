@@ -51,8 +51,11 @@ def register_result_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         lists every column of the selected files (set `file`), earliest first,
         then those that never cross.
 
-        The overview also gives `hrr_check`: the HRR obtained compared with the one
-        the input file prescribes (HRRPUA x burner area, RAMP_Q or TAU_Q) once the
+        The overview also gives `activations` when FDS logged state changes
+        (CHID_devc_ctrl_log.csv): time, DEVC or CTRL, ID, activated or not and
+        the triggering value, e.g. when a smoke detector, a sprinkler or a timed
+        vent switched on. It also gives `hrr_check`: the HRR obtained compared
+        with the one the input file prescribes (HRRPUA x burner area, RAMP_Q or TAU_Q) once the
         prescribed HRR passes half its peak, with `ratio`, `verdict` ("as
         prescribed", "below" or "above", 10 % tolerance) and a `message` on what to
         check, e.g. an under-ventilated fire; or `comparable` false and `reason`

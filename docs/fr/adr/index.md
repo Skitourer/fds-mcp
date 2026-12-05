@@ -26,3 +26,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0022 – Critères de tenabilité et ASET](0022-tenability-and-aset.md)
 - [ADR 0023 – Domaines en plein air et vent dans le constructeur de cas](0023-open-air-domains-and-wind.md)
 - [ADR 0024 – Distances d'effets à partir de capteurs cibles](0024-effect-distances.md)
+- [ADR 0025 – Détection, sprinklers et désenfumage dans le constructeur de cas](0025-detection-sprinklers-and-smoke-control.md)

@@ -23,6 +23,8 @@ from ..files import FilesError, write_input
 from ..inputedit import InputEditError
 from ..outdoor import ASSUMPTIONS as OUTDOOR_ASSUMPTIONS
 from ..outdoor import DomainMargins, Wind
+from ..protection import ASSUMPTIONS as PROTECTION_ASSUMPTIONS
+from ..protection import MechanicalVent, SmokeDetector, Sprinkler
 from ..runner import JobManager
 from ..vehicles import curve_duration_s, total_energy_mj
 from .common import tool
@@ -55,6 +57,9 @@ def register_builder_tools(
         outdoor: bool = False,
         wind: Wind | None = None,
         domain_margins: DomainMargins | None = None,
+        detectors: list[SmokeDetector] | None = None,
+        sprinklers: list[Sprinkler] | None = None,
+        mechanical_vents: list[MechanicalVent] | None = None,
         overwrite: bool = False,
     ) -> dict[str, object]:
         """Write a complete, valid input file for a fire in a rectangular room or outdoors.
@@ -71,7 +76,11 @@ def register_builder_tools(
         With `outdoor`, the room becomes an open-air domain: every boundary but
         the ground is open, an optional `wind` blows through it, and
         `domain_check` compares the room left around each fire with multiples of
-        its flame height, suggesting a larger domain when it is short.
+        its flame height, suggesting a larger domain when it is short. A room
+        can get smoke detectors, sprinklers and mechanical vents (smoke
+        extraction, air supply) started at a time or by a detector; their
+        activation times are then given by fds_read_results (`activations`), and
+        a case without them is a variant (fds_create_variant).
         Then check the file with
         fds_summarize_input (D*/dx), change details with fds_edit_input, and run
         it with fds_run_simulation.
@@ -134,6 +143,24 @@ def register_builder_tools(
                 1), `lateral` (2), `downwind` (5), domain `height` (3), and
                 `downwind_angle_deg` (60) within which a side counts as downwind
                 or upwind. Project defaults, not from a standard.
+            detectors: smoke detectors (FDS chamber obscuration model): `id`,
+                `x`, `y`, `z` (just below the ceiling),
+                `activation_obscuration_pct_m` (default 3.24) and `length_m`
+                (default 1.8), both FDS defaults.
+            sprinklers: sprinkler heads: `id`, `x`, `y`, `z`, and required
+                `flow_rate_l_min`, `drop_diameter_um` (median drop size) and
+                `drop_speed_m_s` from the sprinkler data sheet;
+                `activation_temperature_c` (default 68, usual glass bulb
+                rating), `rti` (default 50 (m.s)^0.5, quick response upper
+                bound), `spray_angle_min_deg` and `spray_angle_max_deg`
+                (defaults 60 and 75, FDS defaults).
+            mechanical_vents: `id`, `kind` "extraction" or "supply", `face`
+                "ceiling", "x_min", "x_max", "y_min" or "y_max", `start`/`end`
+                (along x on the ceiling, along the wall otherwise) and
+                `low`/`high` (along y on the ceiling, heights on a wall) in m,
+                `flow_m3_s` (volume flow), and when to start: from 0 (default),
+                `activation_time_s`, or `detector_id` (a detector or sprinkler
+                ID); `ramp_time_s` to reach the flow (default 1, FDS TAU_V).
             overwrite: true to replace an existing file (kept as NAME.fds.bak).
 
         Returns:
@@ -168,6 +195,9 @@ def register_builder_tools(
             outdoor=outdoor,
             wind=wind,
             margins=domain_margins or DomainMargins(),
+            detectors=list(detectors or []),
+            sprinklers=list(sprinklers or []),
+            mechanical_vents=list(mechanical_vents or []),
         )
         try:
             built = build_room_case(case)
@@ -189,9 +219,14 @@ def register_builder_tools(
             "notes": built.notes,
             "validation": validation_report(target),
         }
+        assumptions: list[str] = []
         if built.domain_check is not None:
             report["domain_check"] = built.domain_check
-            report["assumptions"] = list(OUTDOOR_ASSUMPTIONS)
+            assumptions += OUTDOOR_ASSUMPTIONS
+        if detectors or sprinklers or mechanical_vents:
+            assumptions += PROTECTION_ASSUMPTIONS
+        if assumptions:
+            report["assumptions"] = assumptions
         return report
 
 

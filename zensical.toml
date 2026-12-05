@@ -17,6 +17,7 @@ nav = [
   { "Tenability and ASET" = "tenability.md" },
   { "Open-air fires and wind" = "outdoor.md" },
   { "Effect distances" = "effects.md" },
+  { "Detection, sprinklers and smoke control" = "protection.md" },
   { "HTTP transport and security" = "http.md" },
   { "Deployment" = "deployment.md" },
   { "Architecture" = "architecture.md" },
@@ -47,6 +48,7 @@ nav = [
       { "ADR 0022" = "adr/0022-tenability-and-aset.md" },
       { "ADR 0023" = "adr/0023-open-air-domains-and-wind.md" },
       { "ADR 0024" = "adr/0024-effect-distances.md" },
+      { "ADR 0025" = "adr/0025-detection-sprinklers-and-smoke-control.md" },
   ] },
 ]
 

@@ -21,6 +21,17 @@ from . import outdoor as outdoor_data
 from . import vehicles as vehicle_data
 from .inputedit import format_value
 from .outdoor import DomainMargins, FireSource, OutdoorError, Wind
+from .protection import (
+    MechanicalVent,
+    ProtectionError,
+    SmokeDetector,
+    Sprinkler,
+    check_protection,
+    detector_lines,
+    sprinkler_lines,
+    vent_box,
+    vent_lines,
+)
 from .vehicles import VehicleKind
 
 Wall = Literal["x_min", "x_max", "y_min", "y_max"]
@@ -164,6 +175,9 @@ class RoomCase:
     outdoor: bool = False
     wind: Wind | None = None
     margins: DomainMargins = field(default_factory=DomainMargins)
+    detectors: list[SmokeDetector] = field(default_factory=lambda: [])
+    sprinklers: list[Sprinkler] = field(default_factory=lambda: [])
+    mechanical_vents: list[MechanicalVent] = field(default_factory=lambda: [])
 
 
 @dataclass(frozen=True)
@@ -227,6 +241,11 @@ def build_room_case(case: RoomCase) -> BuiltCase:
             f"&VENT XB={_box(*burner, 0.0, 0.0)}, SURF_ID='BURNER' /",
         ]
     openings = [_snapped_opening(item, sizes, notes) for item in case.openings]
+    mechanical = [
+        line
+        for vent in case.mechanical_vents
+        for line in vent_lines(vent, _snapped_vent_box(vent, case.room, sizes, notes))
+    ]
     placed = _place_vehicles(case, sizes, burner, notes)
     domain_check = None
     if case.outdoor:
@@ -246,7 +265,10 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         *(line for vehicle in placed for line in _vehicle_lines(vehicle)),
         *(_opening(opening, case.room) for opening in openings),
         *(outdoor_data.boundary_lines() if case.outdoor else []),
+        *mechanical,
         "",
+        *sprinkler_lines(case.sprinklers),
+        *detector_lines(case.detectors),
         *(_device(device) for device in case.devices),
         *(_slice(item) for item in case.slices),
         "",
@@ -297,11 +319,34 @@ def _check(case: RoomCase) -> None:
     for name, value in (("soot_yield", case.soot_yield), ("co_yield", case.co_yield)):
         if not 0 <= value <= 1:
             raise CaseError(f"{name} must be between 0 and 1 (kg per kg of fuel).")
-    items = (case.openings, case.devices, case.slices, case.vehicles)
+    items = (
+        case.openings,
+        case.devices,
+        case.slices,
+        case.vehicles,
+        case.detectors,
+        case.sprinklers,
+        case.mechanical_vents,
+    )
     if max(len(item) for item in items) > MAX_ITEMS:
         raise CaseError(
-            f"at most {MAX_ITEMS} openings, devices, slices and vehicles each."
+            f"at most {MAX_ITEMS} openings, devices, slices, vehicles, detectors, "
+            "sprinklers and mechanical vents each."
         )
+    if case.outdoor and case.mechanical_vents:
+        raise CaseError(
+            "mechanical vents need a room: an outdoor domain has no walls or ceiling."
+        )
+    try:
+        check_protection(
+            case.detectors,
+            case.sprinklers,
+            case.mechanical_vents,
+            case.room,
+            {device.id for device in case.devices},
+        )
+    except ProtectionError as error:
+        raise CaseError(str(error)) from error
     fire = case.fire
     if fire is not None and not (
         0 < fire.x < length and 0 < fire.y < width and fire.side > 0
@@ -567,6 +612,29 @@ def _snapped_opening(
             "high (FDS moves faces to the nearest grid line)."
         )
     return snapped
+
+
+def _snapped_vent_box(
+    vent: MechanicalVent,
+    room: tuple[float, float, float],
+    sizes: tuple[float, float, float],
+    notes: list[str],
+) -> tuple[float, float, float, float, float, float]:
+    """Vent edges on grid lines, noted when moved; the volume flow is kept."""
+    box = vent_box(vent, room)
+    snapped = list(box)
+    for axis in range(3):
+        low, high = box[2 * axis], box[2 * axis + 1]
+        if high > low:
+            snapped[2 * axis], snapped[2 * axis + 1] = _snap_span(
+                low, high, sizes[axis]
+            )
+    if any(abs(new - old) > 1e-6 for new, old in zip(snapped, box, strict=True)):
+        notes.append(
+            f"vent {vent.id} snapped to the grid: XB="
+            f"{','.join(_number(value) for value in snapped)}; its volume flow is kept."
+        )
+    return (snapped[0], snapped[1], snapped[2], snapped[3], snapped[4], snapped[5])
 
 
 def _snap_span(low: float, high: float, size: float) -> tuple[float, float]:

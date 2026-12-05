@@ -20,6 +20,7 @@ DEFAULT_PREVIEW_COLUMNS = 8
 DEFAULT_MAX_POINTS = 200
 MAX_STAT_COLUMNS = 100
 MAX_CROSSING_COLUMNS = 100
+MAX_ACTIVATIONS = 100
 
 Crossing = Literal["above", "below"]
 
@@ -329,6 +330,9 @@ def read_results(
             describe_table(table, kind, preview_rows, preview_columns)
             for kind, table in tables
         ]
+        activations = read_activations(folder, chid)
+        if activations is not None:
+            report["activations"] = activations
         return report
     for _, table in tables:
         if column in table.names[1:]:
@@ -342,3 +346,31 @@ def read_results(
         f"available: {', '.join(available[:50])}"
         + (f" (and {len(available) - 50} more)" if len(available) > 50 else "")
     )
+
+
+def read_activations(directory: Path, chid: str) -> list[dict[str, object]] | None:
+    """State changes FDS logs in CHID_devc_ctrl_log.csv: detectors, sprinklers, timers.
+
+    Each row gives the time, DEVC or CTRL, its ID, the new state (true when
+    activated) and the value that triggered it. None when the file does not exist.
+    """
+    path = directory / f"{chid}_devc_ctrl_log.csv"
+    if not is_local_file(path, directory):
+        return None
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[1:]
+    activations: list[dict[str, object]] = []
+    for line in lines[:MAX_ACTIVATIONS]:
+        cells = [cell.strip() for cell in line.split(",")]
+        if len(cells) < 4:
+            continue
+        activations.append(
+            {
+                "time_s": _to_float(cells[0], ","),
+                "type": cells[1],
+                "id": cells[2],
+                "activated": cells[3].upper().startswith("T"),
+                "value": _to_float(cells[4], ",") if len(cells) > 4 else None,
+                "unit": cells[5] if len(cells) > 5 else "",
+            }
+        )
+    return activations
