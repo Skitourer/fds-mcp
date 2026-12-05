@@ -69,5 +69,7 @@ Limits
   assumes free burning.
 - The fuel, soot and CO yields of `&REAC` stay design choices of the study; the
   vehicle sets only the HRR and HF.
-- Fire spread from car to car is not predicted: give each car its `ignition_time_s`
-  (for example from the test series the study relies on).
+- Fire spread from car to car: give each car its `ignition_time_s` (for example
+  from the test series the study relies on), or an `ignition_heat_flux_kw_m2`, a
+  design threshold with no default, so the car ignites when the gauge heat flux at
+  the centre of one of its exposed faces reaches it (plus `ignition_delay_s`).

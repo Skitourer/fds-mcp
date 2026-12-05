@@ -322,6 +322,7 @@ src/fds_mcp/
   casebuilder.py room fire input file from a structured description (fds_build_case)
   outdoor.py     open-air domain, &WIND, domain size check (fds_build_case, ADR 0023)
   protection.py  smoke detectors, sprinklers, mechanical vents (fds_build_case)
+  carpark.py     fire spread between vehicles, jet fans (fds_build_case)
   vehicles.py    vehicle design fire curve and battery HF, cited sources (ADR 0021)
   variants.py    variant of an input file: CHID, changes, mesh refinement
                  (fds_create_variant)

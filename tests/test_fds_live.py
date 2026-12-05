@@ -597,3 +597,60 @@ def test_detection_sprinkler_and_extraction_run(
         ],
     )
     assert variant["validation"]["valid"], variant["validation"]
+
+
+def test_vehicle_ignition_by_heat_flux_and_jet_fan_run(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    server = build_server(Settings(workspace=tmp_path, fds_command=(fds_executable,)))
+    built = _tool(
+        server,
+        "fds_build_case",
+        path="park.fds",
+        title="Car ignited by a burner, jet fan",
+        room=[8, 4, 3],
+        cell_size=0.25,
+        fire={"x": 1, "y": 2, "side": 1, "hrr_kw": 1000},
+        fuel="PROPANE",
+        soot_yield=0.1,
+        co_yield=0.02,
+        t_end=15,
+        vehicles=[
+            {
+                "kind": "car_ice",
+                "x": 5,
+                "y": 2,
+                "ignition_heat_flux_kw_m2": 1,
+                "ignition_delay_s": 2,
+            }
+        ],
+        jet_fans=[
+            {
+                "id": "JF_1",
+                "x": 2,
+                "y": 3.5,
+                "z": 2.5,
+                "direction": "+x",
+                "flow_m3_s": 1,
+                "section_m": 0.5,
+                "activation_time_s": 1,
+            }
+        ],
+    )
+    assert built["validation"]["valid"], built["validation"]
+    _tool(server, "fds_run_simulation", path="park.fds")
+    done = _status_until(
+        server, "park.fds", lambda s: s["state"] not in ("queued", "running")
+    )
+    assert done["state"] == "completed", done
+    results = _tool(server, "fds_read_results", directory=".", chid="park")
+    times = {
+        item["id"]: item["time_s"]
+        for item in results["activations"]
+        if item["activated"]
+    }
+    assert {"JF_1_START", "VEHICLE_1_FLUX", "VEHICLE_1_IGNITION"} <= set(times)
+    # The delay control switches 2 s after the flux control.
+    assert times["VEHICLE_1_IGNITION"] - times["VEHICLE_1_FLUX"] == pytest.approx(
+        2, abs=0.2
+    )

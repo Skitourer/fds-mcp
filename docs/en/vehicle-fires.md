@@ -37,6 +37,7 @@ energy and HF mass.
 | `orientation` | `x` | Axis of the car's long side. |
 | `peak_hrr_kw` | 8000 | Peak of the curve; scales the whole curve. |
 | `ignition_time_s` | 0 | Start of the curve, e.g. for a second car. |
+| `ignition_heat_flux_kw_m2`, `ignition_delay_s` | none, 0 | Ignition by received heat flux instead ([Car parks](carpark.md)). |
 | `battery_kwh` | required for `car_bev` | Nominal battery energy. |
 | `hf_mg_per_wh` | 60 | HF released per Wh of battery (tests: 20 to 200). |
 | `body_hf_kg` | 0.8 | HF from the rest of the car (refrigerant, fluorinated plastics); 0 for none. |
@@ -103,6 +104,7 @@ energy and HF mass.
   (`fds_edit_input`) for a delayed or second peak.
 - Water from sprinklers or firefighting lowers the HRR and dissolves HF; the curve
   assumes free burning.
-- Fire spread between cars is not predicted: give each car its `ignition_time_s`.
+- Fire spread between cars: give each car its `ignition_time_s`, or a heat flux
+  threshold ([Car parks](carpark.md)).
 
 Design: [ADR 0021](adr/0021-vehicle-design-fires.md).

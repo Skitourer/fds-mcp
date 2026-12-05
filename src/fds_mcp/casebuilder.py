@@ -17,8 +17,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from . import carpark as carpark_data
 from . import outdoor as outdoor_data
 from . import vehicles as vehicle_data
+from .carpark import CarParkError, JetFan
 from .inputedit import format_value
 from .outdoor import DomainMargins, FireSource, OutdoorError, Wind
 from .protection import (
@@ -119,6 +121,8 @@ class Vehicle:
     battery_kwh: float | None = None
     hf_mg_per_wh: float = vehicle_data.DEFAULT_HF_MG_PER_WH
     body_hf_kg: float = vehicle_data.DEFAULT_BODY_HF_KG
+    ignition_heat_flux_kw_m2: float | None = None
+    ignition_delay_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -178,6 +182,7 @@ class RoomCase:
     detectors: list[SmokeDetector] = field(default_factory=lambda: [])
     sprinklers: list[Sprinkler] = field(default_factory=lambda: [])
     mechanical_vents: list[MechanicalVent] = field(default_factory=lambda: [])
+    jet_fans: list[JetFan] = field(default_factory=lambda: [])
 
 
 @dataclass(frozen=True)
@@ -247,6 +252,13 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         for line in vent_lines(vent, _snapped_vent_box(vent, case.room, sizes, notes))
     ]
     placed = _place_vehicles(case, sizes, burner, notes)
+    fans = [
+        line
+        for fan in case.jet_fans
+        for line in carpark_data.jet_fan_lines(
+            fan, _snapped_fan_box(fan, case.room, sizes, placed, notes)
+        )
+    ]
     domain_check = None
     if case.outdoor:
         domain_check = _domain_check(case, burner, placed)
@@ -262,10 +274,15 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         *_reaction(case),
         *_species(case, placed),
         *burner_lines,
-        *(line for vehicle in placed for line in _vehicle_lines(vehicle)),
+        *(
+            line
+            for vehicle in placed
+            for line in _vehicle_lines(vehicle, case.room, placed)
+        ),
         *(_opening(opening, case.room) for opening in openings),
         *(outdoor_data.boundary_lines() if case.outdoor else []),
         *mechanical,
+        *fans,
         "",
         *sprinkler_lines(case.sprinklers),
         *detector_lines(case.detectors),
@@ -311,6 +328,13 @@ def _check(case: RoomCase) -> None:
         )
     if case.fire is None and not case.vehicles:
         raise CaseError("give a fire, vehicles, or both.")
+    if case.fire is None and all(
+        vehicle.ignition_heat_flux_kw_m2 is not None for vehicle in case.vehicles
+    ):
+        raise CaseError(
+            "nothing ignites first: give a fire or a vehicle ignited at "
+            "ignition_time_s (without ignition_heat_flux_kw_m2)."
+        )
     _check_outdoor(case)
     if case.cell_size > min(case.room):
         raise CaseError("cell_size is larger than the room: reduce it.")
@@ -327,15 +351,17 @@ def _check(case: RoomCase) -> None:
         case.detectors,
         case.sprinklers,
         case.mechanical_vents,
+        case.jet_fans,
     )
     if max(len(item) for item in items) > MAX_ITEMS:
         raise CaseError(
             f"at most {MAX_ITEMS} openings, devices, slices, vehicles, detectors, "
-            "sprinklers and mechanical vents each."
+            "sprinklers, mechanical vents and jet fans each."
         )
-    if case.outdoor and case.mechanical_vents:
+    if case.outdoor and (case.mechanical_vents or case.jet_fans):
         raise CaseError(
-            "mechanical vents need a room: an outdoor domain has no walls or ceiling."
+            "mechanical vents and jet fans need a room: an outdoor domain has no "
+            "walls or ceiling."
         )
     try:
         check_protection(
@@ -347,6 +373,7 @@ def _check(case: RoomCase) -> None:
         )
     except ProtectionError as error:
         raise CaseError(str(error)) from error
+    _check_jet_fans(case)
     fire = case.fire
     if fire is not None and not (
         0 < fire.x < length and 0 < fire.y < width and fire.side > 0
@@ -386,8 +413,27 @@ def _check_outdoor(case: RoomCase) -> None:
         raise CaseError(str(error)) from error
 
 
+def _check_jet_fans(case: RoomCase) -> None:
+    sensors = {item.id for item in (*case.detectors, *case.sprinklers)}
+    taken = sensors | {item.id for item in (*case.devices, *case.mechanical_vents)}
+    try:
+        carpark_data.check_jet_fans(case.jet_fans, case.room, sensors, taken)
+    except CarParkError as error:
+        raise CaseError(str(error)) from error
+
+
 def _check_vehicle(number: int, vehicle: Vehicle) -> None:
     name = f"vehicle {number}"
+    try:
+        carpark_data.check_ignition(
+            name, vehicle.ignition_heat_flux_kw_m2, vehicle.ignition_delay_s
+        )
+    except CarParkError as error:
+        raise CaseError(str(error)) from error
+    if vehicle.ignition_heat_flux_kw_m2 is not None and vehicle.ignition_time_s:
+        raise CaseError(
+            f"{name}: give ignition_time_s or ignition_heat_flux_kw_m2, not both."
+        )
     if not (math.isfinite(vehicle.peak_hrr_kw) and 0 < vehicle.peak_hrr_kw <= 100_000):
         raise CaseError(f"{name}: peak_hrr_kw must be between 0 and 100000 kW.")
     if not (math.isfinite(vehicle.ignition_time_s) and vehicle.ignition_time_s >= 0):
@@ -566,7 +612,7 @@ def _placed_vehicle(
             f"{_number(vehicle.peak_hrr_kw)} kW."
         )
     end = vehicle.ignition_time_s + vehicle_data.curve_duration_s()
-    if case.t_end < end:
+    if vehicle.ignition_heat_flux_kw_m2 is None and case.t_end < end:
         notes.append(
             f"{name}: t_end {_number(case.t_end)} s stops before the end of its fire "
             f"curve at {_number(end)} s (ignition + "
@@ -667,11 +713,17 @@ def _species(case: RoomCase, placed: list[PlacedVehicle]) -> list[str]:
     return [f"&SPEC ID={format_value(vehicle_data.HF_SPECIES)} /"]
 
 
-def _vehicle_lines(vehicle: PlacedVehicle) -> list[str]:
+def _vehicle_lines(
+    vehicle: PlacedVehicle,
+    room: tuple[float, float, float],
+    placed: list[PlacedVehicle],
+) -> list[str]:
     """Burner on the top face; HF from the sides, following the same curve.
 
     FDS 6.11.2 runs unstable when one surface has both HRRPUA and a species
-    MASS_FLUX, so HF comes from the side faces (checked with FDS).
+    MASS_FLUX, so HF comes from the side faces (checked with FDS). A vehicle ignited
+    by heat flux has its burner and HF on vents switched on by its ignition control,
+    and its ramp starts at that control's activation.
     """
     name = format_value(vehicle.id)
     lines = [
@@ -687,15 +739,81 @@ def _vehicle_lines(vehicle: PlacedVehicle) -> list[str]:
             "COLOR='ORANGE' /"
         )
         sides = hf_name
-    start = vehicle.vehicle.ignition_time_s
+    threshold = vehicle.vehicle.ignition_heat_flux_kw_m2
+    start = vehicle.vehicle.ignition_time_s if threshold is None else 0.0
     lines += [
         f"&RAMP ID={name}, T={_number(start + time)}, F={_number(fraction)} /"
         for time, fraction in vehicle_data.REFERENCE_CURVE
     ]
-    lines.append(
-        f"&OBST ID={name}, XB={_box(*vehicle.box)}, SURF_IDS={name},{sides},'INERT' /"
+    if threshold is None:
+        lines.append(
+            f"&OBST ID={name}, XB={_box(*vehicle.box)}, "
+            f"SURF_IDS={name},{sides},'INERT' /"
+        )
+        return lines
+    others = [item.box for item in placed if item is not vehicle]
+    faces = carpark_data.exposed_faces(vehicle.box, room, others)
+    if not faces:
+        raise CaseError(
+            f"{vehicle.id} has no face open to the air to measure the heat flux it "
+            "receives: move it away from the walls and other vehicles."
+        )
+    control_lines, trigger = carpark_data.ignition_lines(
+        vehicle.id, faces, threshold, vehicle.vehicle.ignition_delay_s
     )
-    return lines
+    lines.append(f"&OBST ID={name}, XB={_box(*vehicle.box)}, SURF_ID='INERT' /")
+    control = format_value(trigger)
+    x0, x1, y0, y1, z0, z1 = vehicle.box
+    face_boxes = {
+        "TOP": (x0, x1, y0, y1, z1, z1),
+        "XMIN": (x0, x0, y0, y1, z0, z1),
+        "XMAX": (x1, x1, y0, y1, z0, z1),
+        "YMIN": (x0, x1, y0, y0, z0, z1),
+        "YMAX": (x0, x1, y1, y1, z0, z1),
+    }
+    for face, _, _ in faces:
+        surface = name if face == "TOP" else sides
+        if surface != "'INERT'":
+            lines.append(
+                f"&VENT XB={_box(*face_boxes[face])}, SURF_ID={surface}, "
+                f"CTRL_ID={control} /"
+            )
+    return [*lines, *control_lines]
+
+
+def _snapped_fan_box(
+    fan: JetFan,
+    room: tuple[float, float, float],
+    sizes: tuple[float, float, float],
+    placed: list[PlacedVehicle],
+    notes: list[str],
+) -> tuple[float, float, float, float, float, float]:
+    """Jet fan block on grid lines, inside the room with air at both ends."""
+    nominal = carpark_data.jet_fan_box(fan)
+    spans = [
+        _snap_span(nominal[2 * axis], nominal[2 * axis + 1], sizes[axis])
+        for axis in range(3)
+    ]
+    box = (*spans[0], *spans[1], *spans[2])
+    if not all(
+        box[2 * axis] > 1e-9 and box[2 * axis + 1] < room[axis] - 1e-9
+        for axis in range(3)
+    ):
+        raise CaseError(
+            f"{fan.id} does not fit in the room with air around it: move it away "
+            "from the walls, floor and ceiling, or shorten it."
+        )
+    for vehicle in placed:
+        if _overlap(box, vehicle.box[:4]) and box[4] < vehicle.box[5] - 1e-9:
+            raise CaseError(f"{fan.id} overlaps {vehicle.id}: move it.")
+    if any(abs(new - old) > 1e-6 for new, old in zip(box, nominal, strict=True)):
+        notes.append(
+            f"jet fan {fan.id} snapped to the grid: "
+            f"{_number(box[1] - box[0])} x {_number(box[3] - box[2])} x "
+            f"{_number(box[5] - box[4])} m; its volume flow is kept, outlet velocity "
+            f"{_number(carpark_data.outlet_velocity_m_s(fan, box))} m/s."
+        )
+    return box
 
 
 def _burner_surface(hrrpua: float, growth_time: float | None) -> str:

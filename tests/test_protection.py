@@ -117,7 +117,7 @@ def test_vents_are_snapped_and_drops_grouped() -> None:
         ({"mechanical_vents": [replace(SUPPLY, flow_m3_s=0.0)]}, "flow_m3_s"),
         (
             {"outdoor": True, "mechanical_vents": [SUPPLY]},
-            "mechanical vents need a room",
+            "mechanical vents and jet fans need a room",
         ),
     ],
 )

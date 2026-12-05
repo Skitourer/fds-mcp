@@ -27,3 +27,4 @@ Architecture decision records: context, decision, consequences and rejected alte
 - [ADR 0023 – Open-air domains and wind in the case builder](0023-open-air-domains-and-wind.md)
 - [ADR 0024 – Effect distances from target devices](0024-effect-distances.md)
 - [ADR 0025 – Detection, sprinklers and smoke control in the case builder](0025-detection-sprinklers-and-smoke-control.md)
+- [ADR 0026 – Fire spread between vehicles and jet fans](0026-fire-spread-and-jet-fans.md)

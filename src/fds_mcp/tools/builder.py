@@ -7,6 +7,8 @@ import math
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from ..carpark import ASSUMPTIONS as CARPARK_ASSUMPTIONS
+from ..carpark import JetFan
 from ..casebuilder import (
     CaseError,
     Device,
@@ -60,6 +62,7 @@ def register_builder_tools(
         detectors: list[SmokeDetector] | None = None,
         sprinklers: list[Sprinkler] | None = None,
         mechanical_vents: list[MechanicalVent] | None = None,
+        jet_fans: list[JetFan] | None = None,
         overwrite: bool = False,
     ) -> dict[str, object]:
         """Write a complete, valid input file for a fire in a rectangular room or outdoors.
@@ -80,7 +83,9 @@ def register_builder_tools(
         can get smoke detectors, sprinklers and mechanical vents (smoke
         extraction, air supply) started at a time or by a detector; their
         activation times are then given by fds_read_results (`activations`), and
-        a case without them is a variant (fds_create_variant).
+        a case without them is a variant (fds_create_variant). For car parks,
+        a vehicle can ignite when the heat flux it receives reaches a threshold
+        (fire spread from car to car), and jet fans push the smoke along.
         Then check the file with
         fds_summarize_input (D*/dx), change details with fds_edit_input, and run
         it with fds_run_simulation.
@@ -115,6 +120,11 @@ def register_builder_tools(
                 battery energy, required) and `hf_mg_per_wh` (default 60, range
                 of tests 20 to 200): the HF released, body_hf_kg + battery_kwh x
                 hf_mg_per_wh, follows the HRR curve from the block's sides.
+                Instead of ignition_time_s, `ignition_heat_flux_kw_m2` (no
+                default: a design value for the vehicle) ignites the car when the
+                gauge heat flux at the centre of one of its exposed faces reaches
+                it, then after `ignition_delay_s` (default 0); its curve starts
+                then. A fire or one car ignited by time must start the spread.
             openings: wall openings: `wall` ("x_min", "x_max", "y_min", "y_max"),
                 `start` and `end` along the wall in m (y for x walls, x for y
                 walls), `bottom` and `top` heights in m; edges are moved to the
@@ -161,16 +171,26 @@ def register_builder_tools(
                 `flow_m3_s` (volume flow), and when to start: from 0 (default),
                 `activation_time_s`, or `detector_id` (a detector or sprinkler
                 ID); `ramp_time_s` to reach the flow (default 1, FDS TAU_V).
+            jet_fans: car park jet fans, each a block of square section blowing
+                its volume flow out of its downstream end: `id`, centre `x`, `y`,
+                `z` in m, `direction` "+x", "-x", "+y" or "-y" (where the air
+                goes), required `flow_m3_s` and `section_m` (side of the square
+                outlet, from the fan data sheet), `length_m` (default 2, a project
+                default), and when to start as for mechanical_vents
+                (`activation_time_s`, `detector_id`, `ramp_time_s`).
             overwrite: true to replace an existing file (kept as NAME.fds.bak).
 
         Returns:
             `path`, `chid`, `cells` (I, J, K over the room) and `total_cells`,
             `cell_sizes_m`, `burner` (XB, area, HRRPUA; null without `fire`),
             `growth_time_s` (time to the peak HRR, null if steady), `vehicles`
-            (ID, XB, HRRPUA, peak, curve end, total energy, HF in kg), `notes`
+            (ID, XB, HRRPUA, peak, ignition, curve end or null when ignited by
+            heat flux, total energy, HF in kg), `notes`
             (adjustments made, domain too small), `validation`, and for an outdoor
             case `domain_check` (flame heights, room available and needed per
-            side, suggested room and shift, margins used) and `assumptions`.
+            side, suggested room and shift, margins used); `assumptions` lists
+            the modelling assumptions of outdoor, protection and car park
+            features used.
         """
         target = writable_input(paths, manager, path)
         chid = chid_of(target)
@@ -198,6 +218,7 @@ def register_builder_tools(
             detectors=list(detectors or []),
             sprinklers=list(sprinklers or []),
             mechanical_vents=list(mechanical_vents or []),
+            jet_fans=list(jet_fans or []),
         )
         try:
             built = build_room_case(case)
@@ -225,6 +246,11 @@ def register_builder_tools(
             assumptions += OUTDOOR_ASSUMPTIONS
         if detectors or sprinklers or mechanical_vents:
             assumptions += PROTECTION_ASSUMPTIONS
+        spread = any(
+            item.ignition_heat_flux_kw_m2 is not None for item in vehicles or []
+        )
+        if spread or jet_fans:
+            assumptions += CARPARK_ASSUMPTIONS
         if assumptions:
             report["assumptions"] = assumptions
         return report
@@ -252,7 +278,11 @@ def _vehicle_report(placed: PlacedVehicle) -> dict[str, object]:
         "hrrpua_kw_m2": round(placed.hrrpua, 1),
         "peak_hrr_kw": vehicle.peak_hrr_kw,
         "ignition_time_s": vehicle.ignition_time_s,
-        "curve_end_s": vehicle.ignition_time_s + curve_duration_s(),
+        "curve_end_s": None
+        if vehicle.ignition_heat_flux_kw_m2 is not None
+        else vehicle.ignition_time_s + curve_duration_s(),
+        "ignition_heat_flux_kw_m2": vehicle.ignition_heat_flux_kw_m2,
+        "ignition_delay_s": vehicle.ignition_delay_s,
         "total_energy_mj": round(total_energy_mj(vehicle.peak_hrr_kw)),
         "hf_kg": None if placed.hf_kg is None else round(placed.hf_kg, 3),
     }

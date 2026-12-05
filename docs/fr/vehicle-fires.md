@@ -39,6 +39,7 @@ masse de HF.
 | `orientation` | `x` | Axe du grand côté de la voiture. |
 | `peak_hrr_kw` | 8000 | Pic de la courbe ; met toute la courbe à l'échelle. |
 | `ignition_time_s` | 0 | Début de la courbe, par exemple pour une deuxième voiture. |
+| `ignition_heat_flux_kw_m2`, `ignition_delay_s` | aucun, 0 | Inflammation par le flux reçu à la place ([Parcs de stationnement](carpark.md)). |
 | `battery_kwh` | obligatoire pour `car_bev` | Énergie nominale de la batterie. |
 | `hf_mg_per_wh` | 60 | HF dégagé par Wh de batterie (essais : 20 à 200). |
 | `body_hf_kg` | 0,8 | HF du reste de la voiture (fluide frigorigène, plastiques fluorés) ; 0 pour aucun. |
@@ -111,7 +112,7 @@ masse de HF.
   pic.
 - L'eau des sprinklers ou de l'intervention réduit la puissance et dissout le HF ; la
   courbe suppose un feu libre.
-- La propagation d'une voiture à l'autre n'est pas prédite : donnez à chaque voiture
-  son `ignition_time_s`.
+- Propagation d'une voiture à l'autre : donnez à chaque voiture son
+  `ignition_time_s`, ou un seuil de flux reçu ([Parcs de stationnement](carpark.md)).
 
 Conception : [ADR 0021](adr/0021-vehicle-design-fires.md).
