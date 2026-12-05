@@ -2,6 +2,8 @@
 
 [English](README.md) · **Français**
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24865874.svg)](https://doi.org/10.5281/zenodo.24865874)
+
 Serveur [MCP](https://modelcontextprotocol.io) pour
 [Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). N'importe quel
 client MCP (Claude, GitHub Copilot dans VS Code, Cursor, Gemini CLI, ChatGPT, modèles
@@ -32,6 +34,13 @@ La distribution PyPI est **`fds-mcp-server`** (`fds-mcp` appartient à un autre 
 **<https://skitourer.github.io/fds-mcp-server/fr/>** : installation et clients, les
 outils `fds_`, lancement de FDS, transport HTTP et son modèle de sécurité, architecture,
 contribution et décisions de conception (ADR).
+
+## Citation
+
+Pour citer fds-mcp-server, utilisez les métadonnées de [CITATION.cff](CITATION.cff)
+(bouton « Cite this repository » de GitHub) ou le DOI Zenodo
+[10.5281/zenodo.24865874](https://doi.org/10.5281/zenodo.24865874), qui pointe
+toujours vers la dernière version.
 
 ## Licence
 
