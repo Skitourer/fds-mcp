@@ -36,6 +36,8 @@ Typical sequence for an FDS input file (`.fds`):
 8. `fds_check_tenability` — the ASET of a run: first time each tenability criterion
    (visibility, temperature, radiant flux, FED, FEC) is reached at each device, with
    the limits and assumptions used; show them to the user (topic `tenability`).
+   Outdoors, `fds_effect_distances` gives how far each thermal or toxic threshold
+   reaches in each direction, with a map.
 9. `fds_write_report` — at the end of a study, a Markdown report with charts next to
    the main case (variants and mesh sensitivity runs after it), with tenability
    thresholds such as visibility below 10 m; show the user its points to check.

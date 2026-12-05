@@ -24,6 +24,7 @@ from mcp.types import CallToolResult
 
 from fds_mcp.casebuilder import Fire, Fuel, RoomCase, Vehicle, build_room_case
 from fds_mcp.config import Settings
+from fds_mcp.effects import EffectSettings, assess_run_effects
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
 from fds_mcp.runner import Job, JobManager, start_failure
@@ -502,3 +503,37 @@ def test_outdoor_case_with_wind_runs(fds_executable: str, tmp_path: Path) -> Non
     # Upwind of the fire the flow is the wind FDS blows in through the open sides.
     series = read_results(tmp_path, "yard", kinds=("devc",), column="V_UP")["series"]
     assert series["points"][-1][1] == pytest.approx(3.0, abs=0.5)  # type: ignore[index]
+
+
+EFFECTS_CASE = """\
+&HEAD CHID='effects', TITLE='Open-air burner with targets' /
+&MESH IJK=20,20,10, XB=0,10,0,10,0,5 /
+&TIME T_END=3. /
+&REAC FUEL='PROPANE', SOOT_YIELD=0.02 /
+&SURF ID='BURNER', HRRPUA=1000. /
+&VENT XB=4,6,4,6,0,0, SURF_ID='BURNER' /
+&VENT DB='XMIN', SURF_ID='OPEN' /
+&VENT DB='XMAX', SURF_ID='OPEN' /
+&VENT DB='YMIN', SURF_ID='OPEN' /
+&VENT DB='YMAX', SURF_ID='OPEN' /
+&VENT DB='ZMAX', SURF_ID='OPEN' /
+&DEVC ID='R1', QUANTITY='RADIATIVE HEAT FLUX GAS', XYZ=6.5,5,1, ORIENTATION=-1,0,0 /
+&DEVC ID='R2', QUANTITY='RADIATIVE HEAT FLUX GAS', XYZ=8,5,1, ORIENTATION=-1,0,0 /
+&DEVC ID='R3', QUANTITY='RADIATIVE HEAT FLUX GAS', XYZ=9.5,5,1, ORIENTATION=-1,0,0 /
+&TAIL /
+"""
+
+
+def test_effect_distances_of_a_real_run(fds_executable: str, tmp_path: Path) -> None:
+    case = tmp_path / "effects.fds"
+    case.write_text(EFFECTS_CASE, encoding="utf-8")
+    result = _run(fds_executable, case)
+    assert "completed successfully" in result.stdout + result.stderr
+    effects: Any = assess_run_effects(tmp_path, "effects", case, EffectSettings())
+    assert effects["origin"] == [5.0, 5.0]
+    # The 2 MW burner gives kW/m2 levels decreasing away from it, east of it.
+    targets = sorted(effects["targets"]["thermal"], key=lambda item: item["distance_m"])
+    peaks = [item["peak"] for item in targets]
+    assert peaks == sorted(peaks, reverse=True) and peaks[0] > 3.0
+    three = effects["thresholds"][0]["sectors"][0]
+    assert three["direction_deg"] == 0.0 and three["distance_m"] is not None

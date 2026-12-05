@@ -9,6 +9,7 @@ from ..remoterunner import RemoteRunner, SshCluster
 from ..runner import JobManager
 from .builder import register_builder_tools
 from .comparison import register_comparison_tools
+from .effects import register_effect_tools
 from .files import register_file_tools
 from .guide import register_guide
 from .inputs import register_input_tools
@@ -40,6 +41,7 @@ def register_tools(mcp: MCPServer, settings: Settings) -> None:
     register_slice_tools(mcp, paths)
     register_plot_tools(mcp, paths)
     register_tenability_tools(mcp, paths)
+    register_effect_tools(mcp, paths)
     register_report_tools(mcp, paths)
     remote = (
         RemoteRunner(settings.remote, SshCluster(settings.remote))

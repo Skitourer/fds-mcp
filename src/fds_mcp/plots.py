@@ -12,7 +12,7 @@ from __future__ import annotations
 import io
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from .comparison import ComparisonError, Run, find_column
 from .results import Crossing, first_crossing, in_window
@@ -239,4 +239,61 @@ def plot_plane(
             "color_scale": [low, high],
             "meshes": len(plane.grids),
         },
+    )
+
+
+def plot_effect_map(effects: dict[str, object], title: str) -> Chart:
+    """Plan map: devices coloured by peak value, effect distance outlines, origin."""
+    thresholds = cast(list[dict[str, Any]], effects["thresholds"])
+    targets = cast(dict[str, list[dict[str, Any]]], effects["targets"])
+    origin = cast(list[float], effects["origin"])
+    figure, axes = _new_figure()
+    first = thresholds[0]
+    key = "thermal" if first["kind"] == "thermal" else str(first["label"])
+    points = targets.get(key, [])
+    if points:
+        xs = [
+            origin[0] + p["distance_m"] * math.cos(math.radians(p["angle_deg"]))
+            for p in points
+        ]
+        ys = [
+            origin[1] + p["distance_m"] * math.sin(math.radians(p["angle_deg"]))
+            for p in points
+        ]
+        scatter = axes.scatter(
+            xs, ys, c=[p["peak"] for p in points], cmap="inferno_r", s=18
+        )
+        figure.colorbar(scatter, ax=axes, label=f"peak ({first['unit']})")
+    drawn: list[str] = []
+    for item in thresholds:
+        if item["kind"] != first["kind"] or (
+            item["kind"] == "toxic" and item is not first
+        ):
+            continue
+        outline = [
+            (sector["direction_deg"], sector["distance_m"])
+            for sector in item["sectors"]
+            if sector["distance_m"] is not None
+        ]
+        if not outline:
+            continue
+        xs = [origin[0] + d * math.cos(math.radians(a)) for a, d in outline]
+        ys = [origin[1] + d * math.sin(math.radians(a)) for a, d in outline]
+        if len(outline) > 2:
+            xs.append(xs[0])
+            ys.append(ys[0])
+        axes.plot(xs, ys, marker="o", label=str(item["label"]))
+        drawn.append(str(item["label"]))
+    axes.plot(
+        [origin[0]], [origin[1]], marker="*", color="red", markersize=12, linestyle=""
+    )
+    axes.set_aspect("equal", adjustable="datalim")
+    axes.set_xlabel("x (m)")
+    axes.set_ylabel("y (m)")
+    axes.set_title(title)
+    if drawn:
+        axes.legend(fontsize="small")
+    return Chart(
+        png=_png(figure),
+        summary={"title": title, "outlines": drawn, "devices": len(points)},
     )

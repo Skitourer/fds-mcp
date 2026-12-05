@@ -43,6 +43,7 @@ EXPECTED_TOOLS = {
     "fds_plot_slice",
     "fds_write_report",
     "fds_check_tenability",
+    "fds_effect_distances",
 }
 
 
@@ -75,6 +76,7 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_plot_results",
         "fds_plot_slice",
         "fds_check_tenability",
+        "fds_effect_distances",
     ):
         assert tools[name].annotations.read_only_hint is True
     for name in (
