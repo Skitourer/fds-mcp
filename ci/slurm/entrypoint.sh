@@ -10,6 +10,8 @@ mkdir -p /sys/fs/cgroup/init
 echo $$ > /sys/fs/cgroup/init/cgroup.procs
 sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers \
     > /sys/fs/cgroup/cgroup.subtree_control
+# slurmd puts its step daemons under system.slice, which systemd would have made.
+mkdir -p /sys/fs/cgroup/system.slice
 
 install -o fds -m 600 /keys/authorized_keys /home/fds/.ssh/authorized_keys
 # /run is empty in a fresh container: munged needs its socket folder.
