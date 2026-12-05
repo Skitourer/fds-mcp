@@ -410,7 +410,7 @@ def test_electric_car_releases_the_prescribed_heat_and_hf(
     # Curve integral over the first 180 s: 180 x 0.1625 / 2 = 14.625 s.
     assert released("HRR") == pytest.approx(8000 * 14.625, rel=0.05)
     assert released("MLR_HYDROGEN FLUORIDE") == pytest.approx(
-        1.0 * 14.625 / 1190.4, rel=0.05
+        3.8 * 14.625 / 1190.4, rel=0.05
     )
 
 

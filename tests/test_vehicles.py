@@ -51,6 +51,17 @@ def test_reference_curve_energy() -> None:
     assert vehicles.hf_mass_kg(50, 20) == pytest.approx(1.0)
 
 
+def test_vehicle_hf_adds_body_and_battery() -> None:
+    # INERIS 2012 Table 1: the defaults cover both electric cars (1.54 and 1.47 kg)
+    # and both Diesel cars (0.62 and 0.81 kg).
+    default = vehicles.DEFAULT_HF_MG_PER_WH
+    body = vehicles.DEFAULT_BODY_HF_KG
+    assert vehicles.vehicle_hf_kg(body, 16.5, default) == pytest.approx(1.79)
+    assert vehicles.vehicle_hf_kg(body, 23.5, default) == pytest.approx(2.21)
+    assert vehicles.vehicle_hf_kg(body, None, default) == pytest.approx(0.8)
+    assert vehicles.vehicle_hf_kg(0.0, None, default) == 0.0
+
+
 def test_vehicle_case_is_valid_and_burns_as_the_curve() -> None:
     built = build_room_case(CAR_PARK)
     records = parse_text(built.text)
@@ -58,10 +69,11 @@ def test_vehicle_case_is_valid_and_burns_as_the_curve() -> None:
     first, second = built.vehicles
     assert first.box == (2.0, 6.0, 3.25, 4.75, 0.0, 1.0)
     assert first.hrrpua == pytest.approx(8000 / 6)
-    assert first.hf_kg == pytest.approx(1.0)
+    # 0.8 kg from the body + 50 kWh x 60 mg/Wh from the battery.
+    assert first.hf_kg == pytest.approx(3.8)
     # HF from the sides (2 x (4 + 1.5) x 1 m = 11 m2) over the curve integral.
-    assert first.hf_mass_flux == pytest.approx(1.0 / (11 * 1190.4))
-    assert second.hf_kg is None
+    assert first.hf_mass_flux == pytest.approx(3.8 / (11 * 1190.4))
+    assert second.hf_kg == pytest.approx(0.8)
     prescribed = prescribed_hrr(records)
     # At 1800 s: car 1 on its plateau, car 2 (ignited at 720 s) 1080 s into its
     # curve, a third of the way from 0.1625 to 0.675.
@@ -70,7 +82,7 @@ def test_vehicle_case_is_valid_and_burns_as_the_curve() -> None:
     assert _records(built.text, "SPEC") == [{"ID": "HYDROGEN FLUORIDE"}]
     obstacles = _records(built.text, "OBST")
     assert obstacles[0]["SURF_IDS"] == ["VEHICLE_1", "VEHICLE_1_HF", "INERT"]
-    assert obstacles[1]["SURF_IDS"] == ["VEHICLE_2", "INERT", "INERT"]
+    assert obstacles[1]["SURF_IDS"] == ["VEHICLE_2", "VEHICLE_2_HF", "INERT"]
     ramps = [r for r in _records(built.text, "RAMP") if r["ID"] == "VEHICLE_2"]
     assert (ramps[0]["T"], ramps[-1]["T"]) == (720, 4800)
     devices = _records(built.text, "DEVC")
@@ -86,7 +98,11 @@ def test_vehicles_along_y_snapped_with_a_fire_and_short_run() -> None:
         cell_size=0.4,
         t_end=600.0,
         fire=Fire(x=10.0, y=1.0, side=0.8, hrr_kw=500.0),
-        vehicles=[Vehicle("car_ice", 3.0, 4.0, orientation="y", peak_hrr_kw=4000)],
+        vehicles=[
+            Vehicle(
+                "car_ice", 3.0, 4.0, orientation="y", peak_hrr_kw=4000, body_hf_kg=0
+            )
+        ],
         devices=[],
         slices=[],
     )
@@ -97,7 +113,13 @@ def test_vehicles_along_y_snapped_with_a_fire_and_short_run() -> None:
     assert vehicle.hrrpua == pytest.approx(4000 / (width_x * width_y))
     assert any("snapped to the grid" in note for note in built.notes)
     assert any("stops before the end of its fire curve" in note for note in built.notes)
+    assert vehicle.hf_kg is None
     assert _records(built.text, "SPEC") == []
+    assert _records(built.text, "OBST")[0]["SURF_IDS"] == [
+        "VEHICLE_1",
+        "INERT",
+        "INERT",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -112,6 +134,10 @@ def test_vehicles_along_y_snapped_with_a_fire_and_short_run() -> None:
         (
             {"vehicles": [Vehicle("car_bev", 4, 4, battery_kwh=50, hf_mg_per_wh=500)]},
             "hf_mg_per_wh must be between",
+        ),
+        (
+            {"vehicles": [Vehicle("car_ice", 4.0, 4.0, body_hf_kg=-0.1)]},
+            "body_hf_kg must be between",
         ),
         (
             {"vehicles": [Vehicle("car_ice", 4.0, 4.0, peak_hrr_kw=0)]},

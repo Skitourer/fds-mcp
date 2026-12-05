@@ -6,7 +6,7 @@ pressure solver is fastest for such counts, FDS User Guide, "Mesh Resolution"), 
 square burner snapped to the grid so its area, hence its HRR, is exact, and a t²
 growth given by its standard coefficient. Engineering choices with no safe default
 (fuel yields) are required fields. Vehicles are blocks burning with the reference
-car fire curve of :mod:`fds_mcp.vehicles`; electric ones also release HF.
+car fire curve of :mod:`fds_mcp.vehicles` and release HF (body and battery).
 """
 
 from __future__ import annotations
@@ -103,6 +103,7 @@ class Vehicle:
     ignition_time_s: float = 0.0
     battery_kwh: float | None = None
     hf_mg_per_wh: float = vehicle_data.DEFAULT_HF_MG_PER_WH
+    body_hf_kg: float = vehicle_data.DEFAULT_BODY_HF_KG
 
 
 @dataclass(frozen=True)
@@ -299,6 +300,14 @@ def _check_vehicle(number: int, vehicle: Vehicle) -> None:
         raise CaseError(f"{name}: peak_hrr_kw must be between 0 and 100000 kW.")
     if not (math.isfinite(vehicle.ignition_time_s) and vehicle.ignition_time_s >= 0):
         raise CaseError(f"{name}: ignition_time_s must be 0 or more.")
+    if not (
+        math.isfinite(vehicle.body_hf_kg)
+        and 0 <= vehicle.body_hf_kg <= vehicle_data.MAX_BODY_HF_KG
+    ):
+        raise CaseError(
+            f"{name}: body_hf_kg must be between 0 and "
+            f"{vehicle_data.MAX_BODY_HF_KG:g} kg (INERIS 2012 measured 0.6 to 0.8 kg)."
+        )
     if vehicle.kind == "car_ice":
         if vehicle.battery_kwh is not None:
             raise CaseError(
@@ -472,8 +481,11 @@ def _placed_vehicle(
             f"{_number(vehicle_data.curve_duration_s())} s): heat and HF are partial."
         )
     hf_kg = hf_flux = None
-    if vehicle.kind == "car_bev" and vehicle.battery_kwh is not None:
-        hf_kg = vehicle_data.hf_mass_kg(vehicle.battery_kwh, vehicle.hf_mg_per_wh)
+    total_hf = vehicle_data.vehicle_hf_kg(
+        vehicle.body_hf_kg, vehicle.battery_kwh, vehicle.hf_mg_per_wh
+    )
+    if total_hf > 0:
+        hf_kg = total_hf
         side_area = 2 * (length_x + length_y) * height
         hf_flux = hf_kg / (side_area * vehicle_data.curve_integral_s())
     return PlacedVehicle(
@@ -531,7 +543,7 @@ def _reaction(case: RoomCase) -> list[str]:
 
 
 def _species(case: RoomCase, placed: list[PlacedVehicle]) -> list[str]:
-    """Tracked species needed by electric vehicles or species outputs."""
+    """Tracked species needed by vehicles releasing HF or species outputs."""
     wanted = {item.hf_kg is not None for item in placed} | {
         item.quantity in SPECIES_QUANTITIES for item in (*case.devices, *case.slices)
     }

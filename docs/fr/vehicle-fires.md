@@ -3,7 +3,7 @@
 `fds_build_case` place des voitures en feu, thermiques (`car_ice`) ou électriques à
 batterie (`car_bev`), dans un local ou une portion de parking. Chaque voiture est un
 bloc de 4 x 1,5 x 1 m posé au sol ; le brûleur sur sa face supérieure suit une courbe
-publiée de feu de voiture, et une voiture électrique dégage en plus du fluorure
+publiée de feu de voiture, et la voiture dégage du fluorure
 d'hydrogène (HF). Le même texte est servi aux clients MCP par
 `fds_get_guide(topic="vehicle_fires")`.
 
@@ -40,7 +40,8 @@ masse de HF.
 | `peak_hrr_kw` | 8000 | Pic de la courbe ; met toute la courbe à l'échelle. |
 | `ignition_time_s` | 0 | Début de la courbe, par exemple pour une deuxième voiture. |
 | `battery_kwh` | obligatoire pour `car_bev` | Énergie nominale de la batterie. |
-| `hf_mg_per_wh` | 20 | HF dégagé par Wh de batterie (essais : 20 à 200). |
+| `hf_mg_per_wh` | 60 | HF dégagé par Wh de batterie (essais : 20 à 200). |
+| `body_hf_kg` | 0,8 | HF du reste de la voiture (fluide frigorigène, plastiques fluorés) ; 0 pour aucun. |
 
 ## Courbe de puissance de référence
 
@@ -70,13 +71,35 @@ masse de HF.
 
 ## Fluorure d'hydrogène
 
-- HF dégagé = `battery_kwh` x `hf_mg_per_wh`, réparti dans le temps comme la courbe
-  de puissance, émis par les côtés du bloc sous l'espèce FDS `HYDROGEN FLUORIDE`.
-- 20 mg/Wh par défaut, le bas des essais de feux de cellules Li-ion (20 à 200 mg/Wh,
-  Larsson et al. 2017, *Scientific Reports* 7, 10018). Les voitures électriques de 24
-  à 50 kWh ont dégagé 120 à 859 g dans les essais en vraie grandeur cités plus haut :
-  20 mg/Wh (1 kg pour 50 kWh) les couvre ; augmentez-le pour une étude de
-  sensibilité.
+- HF dégagé = `body_hf_kg` + `battery_kwh` x `hf_mg_per_wh` (batterie pour `car_bev`
+  seulement), réparti dans le temps comme la courbe de puissance, émis par les côtés
+  du bloc sous l'espèce FDS `HYDROGEN FLUORIDE`.
+- `body_hf_kg` vaut 0,8 kg par défaut : HF du reste de la voiture, voitures
+  thermiques comprises.
+- `hf_mg_per_wh` vaut 60 mg/Wh d'énergie nominale de batterie par défaut ; les essais
+  de feux de cellules Li-ion donnaient 20 à 200 mg/Wh (Larsson et al. 2017,
+  *Scientific Reports* 7, 10018).
+- Les deux valeurs par défaut couvrent les essais en vraie grandeur de l'INERIS
+  (Lecocq, Bertana, Truchot, Marlair, *Comparison of the fire consequences of an
+  electric vehicle and an internal combustion engine vehicle*, FIVE 2012,
+  p. 183-194, HAL ineris-00973680, tableau 1), où la batterie ajoutait environ 56 et
+  28 mg/Wh :
+
+| | Électrique 1 | Diesel 1 | Électrique 2 | Diesel 2 |
+|---|---|---|---|---|
+| Batterie | 16,5 kWh | - | 23,5 kWh | - |
+| Pic de puissance | 4,2 MW | 4,8 MW | 4,7 MW | 6,1 MW |
+| Chaleur dégagée | 6,3 GJ | 6,9 GJ | 8,5 GJ | 10,0 GJ |
+| HF mesuré | 1,54 kg | 0,62 kg | 1,47 kg | 0,81 kg |
+| HF avec les valeurs par défaut | 1,79 kg | 0,80 kg | 2,21 kg | 0,80 kg |
+
+- D'autres essais ont mesuré bien moins : Hynynen et al. 2023 (plus haut) ont trouvé
+  120 à 859 g pour des voitures électriques de 24 à 50 kWh et 11 à 15 g pour des
+  voitures thermiques. Les valeurs par défaut sont des valeurs de dimensionnement
+  prudentes ; baissez-les pour une étude de sensibilité.
+- Dans les essais de l'INERIS, le pic de HF de la batterie arrivait 25 à 30 min après
+  l'allumage, dans le plateau de la courbe de référence, et pic de puissance et
+  chaleur restaient sous la courbe de référence.
 - Les capteurs et coupes de quantité `HYDROGEN FLUORIDE` donnent sa fraction
   volumique (mol/mol ; x 10⁶ pour des ppm).
 

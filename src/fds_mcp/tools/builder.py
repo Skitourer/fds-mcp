@@ -92,9 +92,10 @@ def register_builder_tools(
                 (combustion engine) or "car_bev" (battery electric), centre `x`,
                 `y` in m, `orientation` "x" (default) or "y" for its long side,
                 `peak_hrr_kw` (default 8000; scales the whole curve),
-                `ignition_time_s` (default 0), and for car_bev `battery_kwh`
-                (nominal battery energy, required) and `hf_mg_per_wh` (default
-                20, range of tests 20 to 200): the HF released, battery_kwh x
+                `ignition_time_s` (default 0), `body_hf_kg` (HF from the rest of
+                the car, default 0.8), and for car_bev `battery_kwh` (nominal
+                battery energy, required) and `hf_mg_per_wh` (default 60, range
+                of tests 20 to 200): the HF released, body_hf_kg + battery_kwh x
                 hf_mg_per_wh, follows the HRR curve from the block's sides.
             openings: wall openings: `wall` ("x_min", "x_max", "y_min", "y_max"),
                 `start` and `end` along the wall in m (y for x walls, x for y
