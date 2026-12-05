@@ -294,6 +294,8 @@ def test_build_case_with_vehicles(call: Call, workspace: Path) -> None:
             "peak_hrr_kw": 8000.0,
             "ignition_time_s": 0.0,
             "curve_end_s": 4080.0,
+            "ignition_heat_flux_kw_m2": None,
+            "ignition_delay_s": 0.0,
             "total_energy_mj": 9523,
             "hf_kg": 4.4,
         }
@@ -410,3 +412,38 @@ def test_build_case_with_protection(call: Call, workspace: Path) -> None:
     assert any("CHAMBER OBSCURATION" in item for item in report["assumptions"])
     text = (workspace / "study" / "protected.fds").read_text(encoding="utf-8")
     assert "&VENT ID='EXTRACT_1'" in text
+
+
+def test_build_case_with_spread_and_jet_fan(call: Call, workspace: Path) -> None:
+    report = call(
+        "fds_build_case",
+        path="study/park.fds",
+        title="Car park",
+        room=[15, 6, 3],
+        cell_size=0.25,
+        fuel="PROPANE",
+        soot_yield=0.1,
+        co_yield=0.05,
+        t_end=600,
+        vehicles=[
+            {"kind": "car_ice", "x": 4, "y": 2.75},
+            {"kind": "car_ice", "x": 8.5, "y": 2.75, "ignition_heat_flux_kw_m2": 15},
+        ],
+        jet_fans=[
+            {
+                "id": "JF_1",
+                "x": 2,
+                "y": 5,
+                "z": 2.5,
+                "direction": "+x",
+                "flow_m3_s": 2,
+                "section_m": 0.5,
+            }
+        ],
+    )
+    assert report["validation"]["valid"]
+    assert report["vehicles"][1]["curve_end_s"] is None
+    assert report["vehicles"][1]["ignition_heat_flux_kw_m2"] == 15
+    assert any("jet fan" in item for item in report["assumptions"])
+    text = (workspace / "study" / "park.fds").read_text(encoding="utf-8")
+    assert "&CTRL ID='VEHICLE_2_IGNITION', FUNCTION_TYPE='ANY'" in text

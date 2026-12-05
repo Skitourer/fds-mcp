@@ -18,6 +18,7 @@ nav = [
   { "Feux en plein air et vent" = "outdoor.md" },
   { "Distances d'effets" = "effects.md" },
   { "Détection, sprinklers et désenfumage" = "protection.md" },
+  { "Parcs de stationnement : propagation et accélérateurs" = "carpark.md" },
   { "Transport HTTP et sécurité" = "http.md" },
   { "Déploiement" = "deployment.md" },
   { "Architecture" = "architecture.md" },
@@ -49,6 +50,7 @@ nav = [
       { "ADR 0023" = "adr/0023-open-air-domains-and-wind.md" },
       { "ADR 0024" = "adr/0024-effect-distances.md" },
       { "ADR 0025" = "adr/0025-detection-sprinklers-and-smoke-control.md" },
+      { "ADR 0026" = "adr/0026-fire-spread-and-jet-fans.md" },
   ] },
 ]
 
