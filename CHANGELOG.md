@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.23.0...v0.24.0) (2026-12-05)
+
+
+### Features
+
+* fire spread between vehicles and jet fans in fds_build_case ([#103](https://github.com/Skitourer/fds-mcp-server/issues/103)) ([cd67cfc](https://github.com/Skitourer/fds-mcp-server/commit/cd67cfce51164b7270a514a30570846ce1a61ea3)), closes [#86](https://github.com/Skitourer/fds-mcp-server/issues/86)
+
 ## [0.23.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.22.0...v0.23.0) (2026-12-05)
 
 
