@@ -19,6 +19,12 @@ commandes FDS, ou après `fdsinit`) pour que FDS et Intel MPI trouvent leurs
 bibliothèques. Sinon FDS s'arrête aussitôt et `fds_get_status` indique `failed`, avec la
 bibliothèque manquante dans `errors`.
 
+Sous Windows, le premier calcul parallèle (`mpi_processes > 1`) ouvre deux fenêtres du
+pare-feu Windows, pour `mpiexec.exe` et `hydra_pmi_proxy.exe` (Intel MPI, dans le
+dossier `bin\mpi` de FDS) : les processus MPI communiquent par des ports réseau, même
+sur un seul ordinateur. Les autoriser sur les réseaux privés suffit ; Windows ne
+redemande plus.
+
 ## Avant le lancement
 
 Le calcul est refusé, avec la raison et la correction, quand :
