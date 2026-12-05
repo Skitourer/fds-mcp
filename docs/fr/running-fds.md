@@ -79,6 +79,11 @@ la comparer avec `fds_compare_results`.
 
 ## Calculs distants
 
+!!! warning "Expérimental"
+    Les calculs distants ne sont testés que sur un cluster simulé, pas encore sur un
+    vrai. Si vous les utilisez, signalez dans une issue la configuration de votre
+    cluster (ordonnanceur, lanceur MPI, mode de connexion) et ce qui a marché ou non.
+
 Les gros cas peuvent tourner sur un serveur de calcul (un cluster HPC avec Slurm, ou une
 grosse machine atteinte en SSH) plutôt que sur la machine du serveur MCP. La cible se
 configure sur le serveur seulement :
@@ -91,6 +96,7 @@ configure sur le serveur seulement :
 | `FDS_MCP_REMOTE_SETUP` | aucune | Ligne shell exécutée avant FDS, par exemple `module load fds/6.11.2`. |
 | `FDS_MCP_REMOTE_FDS`, `FDS_MCP_REMOTE_MPIEXEC` | `fds`, `mpiexec` | Commandes sur le serveur distant. |
 | `FDS_MCP_SLURM_PARTITION`, `FDS_MCP_SLURM_ACCOUNT` | aucune | Partition et compte Slurm des jobs. |
+| `FDS_MCP_SLURM_OPTIONS` | aucune | Autres options `#SBATCH` exigées par le site, séparées par des espaces, sous la forme `--nom=valeur` : `--qos=normal --mem-per-cpu=2G --constraint=skylake`. Nom du job, tâches, processeurs par tâche, durée, sortie, partition et compte sont refusés (fixés par fds-mcp-server). |
 | `FDS_MCP_SSH`, `FDS_MCP_SCP` | `ssh`, `scp` | Clients OpenSSH, avec des options si besoin (`ssh -F /chemin/config`). |
 
 SSH fonctionne en mode batch : la clé (ou un agent SSH) doit permettre à
@@ -114,6 +120,53 @@ client.
 - `fds_stop_simulation` annule un job en attente, ou crée `CHID.stop` à distance.
 - Le dossier distant est conservé : une reprise (`restart=true`) y retrouve ses fichiers
   de reprise. `CHID.remote.json` garde le job d'un redémarrage du serveur à l'autre.
+
+### Connexion et réglages du site
+
+- **Machine de rebond** : quand le cluster s'atteint par une passerelle, déclarez-la
+  dans `~/.ssh/config` et utilisez l'alias comme `FDS_MCP_REMOTE_HOST` :
+
+    ```text
+    Host cluster
+        HostName login.cluster.example.org
+        User me
+        ProxyJump gateway.example.org
+    ```
+
+- **Code à usage unique à chaque connexion** (double authentification) : le mode batch
+  ne peut pas le saisir. Faites partager une connexion par OpenSSH : ajoutez dans le
+  même bloc `Host`
+
+    ```text
+        ControlMaster auto
+        ControlPath ~/.ssh/cm-%r@%h-%p
+        ControlPersist 12h
+    ```
+
+    puis ouvrez la connexion une fois à la main (`ssh cluster`, code saisi), avant
+    d'utiliser les calculs distants. Chaque appel du serveur passe par elle jusqu'à son
+    expiration. Il faut pour cela un client Linux ou macOS : le client OpenSSH de Windows
+    ne partage pas les connexions.
+
+- **Lanceur** : beaucoup de sites Slurm demandent `srun` plutôt que `mpiexec` :
+  `FDS_MCP_REMOTE_MPIEXEC=srun` (le script lance `srun -n N fds`).
+
+- **Options du site** : un job refusé (`sbatch: error: …`) signale souvent une option
+  obligatoire (`--qos`, `--mem-per-cpu`, `--constraint`) : ajoutez-la à
+  `FDS_MCP_SLURM_OPTIONS`.
+
+### Limites
+
+- Ordonnanceurs : Slurm, ou aucun (SSH direct). PBS Pro, LSF et SGE ne sont pas encore
+  pris en charge.
+- Le serveur distant tourne sous Linux avec bash ; les serveurs de calcul Windows ne
+  sont pas pris en charge.
+- Un seul compte cluster par serveur MCP : sur un serveur partagé en HTTP, les calculs
+  de tous les utilisateurs partent sur ce compte.
+- Toutes les sorties sont rapatriées à la fin du calcul, gros fichiers de coupes
+  compris, ce qui peut être long sur une liaison lente.
+- Les dossiers distants ne sont jamais supprimés : nettoyez `FDS_MCP_REMOTE_DIR` de
+  temps en temps.
 
 ## Reprendre un calcul
 

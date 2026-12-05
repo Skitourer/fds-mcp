@@ -69,6 +69,11 @@ once and compared with `fds_compare_results` once done.
 
 ## Remote runs
 
+!!! warning "Experimental"
+    Remote runs are tested against a simulated cluster only, not yet on a real one.
+    If you use them, please report your cluster's setup (scheduler, launcher, login
+    method) and what worked or failed in an issue.
+
 Large cases can run on a compute server (an HPC cluster with Slurm, or a big machine
 reached over SSH) instead of the machine of the MCP server. The target is configured on
 the server only:
@@ -81,6 +86,7 @@ the server only:
 | `FDS_MCP_REMOTE_SETUP` | none | Shell line run before FDS, e.g. `module load fds/6.11.2`. |
 | `FDS_MCP_REMOTE_FDS`, `FDS_MCP_REMOTE_MPIEXEC` | `fds`, `mpiexec` | Commands on the remote server. |
 | `FDS_MCP_SLURM_PARTITION`, `FDS_MCP_SLURM_ACCOUNT` | none | Slurm partition and account of the jobs. |
+| `FDS_MCP_SLURM_OPTIONS` | none | Other `#SBATCH` options the site requires, space-separated, in the `--name=value` form: `--qos=normal --mem-per-cpu=2G --constraint=skylake`. Job name, tasks, CPUs per task, time, output, partition and account are refused (set by fds-mcp-server). |
 | `FDS_MCP_SSH`, `FDS_MCP_SCP` | `ssh`, `scp` | OpenSSH clients, with options if needed (`ssh -F /path/config`). |
 
 SSH runs in batch mode: the key (or an SSH agent) must let
@@ -101,6 +107,47 @@ the MCP server. Hosts and commands are never chosen by the client.
 - `fds_stop_simulation` cancels a waiting job, or creates `CHID.stop` remotely.
 - The remote folder is kept: a restart (`restart=true`) finds its restart files there.
   `CHID.remote.json` keeps the job across server restarts.
+
+### Connection and site settings
+
+- **Jump host**: when the cluster is reached through a gateway, declare it in
+  `~/.ssh/config` and use the alias as `FDS_MCP_REMOTE_HOST`:
+
+    ```text
+    Host cluster
+        HostName login.cluster.example.org
+        User me
+        ProxyJump gateway.example.org
+    ```
+
+- **One-time code at each login** (two-factor authentication): batch mode cannot type
+  it. Let OpenSSH share one connection: add to the same `Host` block
+
+    ```text
+        ControlMaster auto
+        ControlPath ~/.ssh/cm-%r@%h-%p
+        ControlPersist 12h
+    ```
+
+    then open the connection once by hand (`ssh cluster`, code typed), before using
+    remote runs. Every call of the server goes through it until it expires. This needs a
+    Linux or macOS client: the Windows OpenSSH client does not share connections.
+
+- **Launcher**: many Slurm sites ask for `srun` instead of `mpiexec`:
+  `FDS_MCP_REMOTE_MPIEXEC=srun` (the job script runs `srun -n N fds`).
+
+- **Site options**: a refused job (`sbatch: error: …`) often means a mandatory option
+  (`--qos`, `--mem-per-cpu`, `--constraint`): add it to `FDS_MCP_SLURM_OPTIONS`.
+
+### Limits
+
+- Schedulers: Slurm, or none (direct SSH). PBS Pro, LSF and SGE are not supported yet.
+- The remote server runs Linux with bash; Windows compute servers are not supported.
+- One cluster account per MCP server: on a server shared over HTTP, every user's run
+  goes to that account.
+- Every output is copied back at the end of the run, large slice files included,
+  which can take long on a slow link.
+- Remote folders are never deleted: clean `FDS_MCP_REMOTE_DIR` from time to time.
 
 ## Restarting a run
 

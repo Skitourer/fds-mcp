@@ -6,7 +6,8 @@
   The tools must stay the same for every client, and no tool may accept a command line.
 - Decision: one remote target per server, configured only by environment variables
   (`FDS_MCP_REMOTE_HOST`, `FDS_MCP_REMOTE_DIR`, `FDS_MCP_REMOTE_SCHEDULER` = `slurm` or
-  `ssh`, setup line, FDS and `mpiexec` commands, Slurm partition and account).
+  `ssh`, setup line, FDS and `mpiexec` commands, Slurm partition, account and other
+  site options).
   `fds_run_simulation` gets `target` (`local` or `remote`) and `wall_time_min`. The
   server writes `CHID.job.sh` from typed fields (processes, threads, wall time),
   uploads it with the input file to a folder of the remote directory derived from the

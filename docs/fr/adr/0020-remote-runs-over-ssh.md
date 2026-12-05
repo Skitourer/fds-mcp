@@ -8,7 +8,7 @@
 - Décision : une cible distante par serveur, configurée uniquement par variables
   d'environnement (`FDS_MCP_REMOTE_HOST`, `FDS_MCP_REMOTE_DIR`,
   `FDS_MCP_REMOTE_SCHEDULER` = `slurm` ou `ssh`, ligne de préparation, commandes FDS et
-  `mpiexec`, partition et compte Slurm). `fds_run_simulation` reçoit `target` (`local`
+  `mpiexec`, partition, compte et autres options Slurm du site). `fds_run_simulation` reçoit `target` (`local`
   ou `remote`) et `wall_time_min`. Le serveur écrit `CHID.job.sh` à partir de champs
   typés (processus, threads, durée maximale), l'envoie avec le fichier d'entrée dans un
   dossier du répertoire distant dérivé du dossier local, puis le soumet avec `sbatch`

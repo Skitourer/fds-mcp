@@ -39,6 +39,7 @@ def test_settings_from_the_environment() -> None:
             "FDS_MCP_REMOTE_FDS": "fds_impi",
             "FDS_MCP_SLURM_PARTITION": "compute",
             "FDS_MCP_SLURM_ACCOUNT": "fire-01",
+            "FDS_MCP_SLURM_OPTIONS": " --qos=normal  --mem-per-cpu=2G --exclusive",
             "FDS_MCP_SSH": "ssh -F /etc/fds-mcp/ssh_config",
         }
     )
@@ -49,6 +50,7 @@ def test_settings_from_the_environment() -> None:
         fds="fds_impi",
         partition="compute",
         account="fire-01",
+        slurm_options=("--qos=normal", "--mem-per-cpu=2G", "--exclusive"),
         ssh=("ssh", "-F", "/etc/fds-mcp/ssh_config"),
     )
 
@@ -76,6 +78,30 @@ def test_settings_from_the_environment() -> None:
             },
             "PARTITION",
         ),
+        (
+            {
+                "FDS_MCP_REMOTE_HOST": "h",
+                "FDS_MCP_REMOTE_DIR": "/a",
+                "FDS_MCP_SLURM_OPTIONS": "-N 2",
+            },
+            "long sbatch option",
+        ),
+        (
+            {
+                "FDS_MCP_REMOTE_HOST": "h",
+                "FDS_MCP_REMOTE_DIR": "/a",
+                "FDS_MCP_SLURM_OPTIONS": "--qos=a;b",
+            },
+            "long sbatch option",
+        ),
+        (
+            {
+                "FDS_MCP_REMOTE_HOST": "h",
+                "FDS_MCP_REMOTE_DIR": "/a",
+                "FDS_MCP_SLURM_OPTIONS": "--time=10",
+            },
+            "set by fds-mcp-server",
+        ),
     ],
 )
 def test_invalid_settings(variables: dict[str, str], message: str) -> None:
@@ -97,6 +123,7 @@ def test_slurm_job_script() -> None:
         setup="module load fds",
         partition="compute",
         account="fire",
+        slurm_options=("--qos=long", "--constraint=skylake"),
     )
     script = job_script(settings, "/s/case-1", "room", "room (v2).fds", 4, 2, 90)
     lines = script.splitlines()
@@ -106,6 +133,8 @@ def test_slurm_job_script() -> None:
     assert "#SBATCH --time=90" in lines
     assert "#SBATCH --partition=compute" in lines
     assert "#SBATCH --account=fire" in lines
+    assert lines.index("#SBATCH --account=fire") < lines.index("#SBATCH --qos=long")
+    assert "#SBATCH --constraint=skylake" in lines
     assert "#SBATCH --output=room.log" in lines
     assert lines.index("cd /s/case-1") < lines.index("module load fds")
     assert "export OMP_NUM_THREADS=2" in lines
