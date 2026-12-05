@@ -433,3 +433,42 @@ def test_every_builder_fuel_is_accepted_by_fds(
     path.write_text(build_room_case(case).text, encoding="utf-8")
     result = _run(fds_executable, path)
     assert "completed successfully" in result.stdout + result.stderr, result.stderr
+
+
+TENABILITY_DEVICES = """\
+&REAC FUEL='PROPANE', CO_YIELD=0.1, SOOT_YIELD=0.1 /
+&DEVC ID='VIS', XYZ=0.5,0.5,0.8, QUANTITY='VISIBILITY' /
+&DEVC ID='RAD', XYZ=0.9,0.5,0.3, QUANTITY='RADIATIVE HEAT FLUX GAS', ORIENTATION=-1,0,0 /
+&DEVC ID='CO', XYZ=0.5,0.5,0.8, QUANTITY='VOLUME FRACTION', SPEC_ID='CARBON MONOXIDE' /
+&DEVC ID='CO2', XYZ=0.5,0.5,0.8, QUANTITY='VOLUME FRACTION', SPEC_ID='CARBON DIOXIDE' /
+&DEVC ID='FED', XYZ=0.5,0.5,0.8, QUANTITY='FED' /
+"""
+
+
+def test_tenability_reads_real_fds_devices(fds_executable: str, tmp_path: Path) -> None:
+    case = _case(tmp_path, "tenable", t_end=3.0)
+    text = case.read_text(encoding="utf-8").replace(
+        "&REAC FUEL='PROPANE' /\n", TENABILITY_DEVICES
+    )
+    case.write_text(text, encoding="utf-8")
+    result = _run(fds_executable, case)
+    assert "completed successfully" in result.stdout + result.stderr
+    report = _tool(
+        build_server(Settings(workspace=tmp_path)),
+        "fds_check_tenability",
+        directory=".",
+        chid="tenable",
+    )
+    criteria = {item["criterion"]: item for item in report["criteria"]}
+    assert [item["criterion"] for item in report["missing"]] == ["fec"]
+    assert report["notes"] == [
+        "FED at XYZ=0.5,0.5,0.8 without HCN: counted as zero, the dose is "
+        "underestimated if the fire releases it."
+    ]
+    # Over the burner the plume is above 60 C, and FDS units are read (mol/mol).
+    assert criteria["temperature"]["first_time_s"] is not None
+    assert {item["location"] for item in criteria["fed"]["locations"]} == {
+        "FED",
+        "XYZ=0.5,0.5,0.8",
+    }
+    assert report["end_time_s"] == pytest.approx(3.0, abs=0.1)

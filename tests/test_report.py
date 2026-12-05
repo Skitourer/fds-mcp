@@ -20,6 +20,7 @@ from fds_mcp.report import (
     safe_title,
     save_report,
 )
+from fds_mcp.tenability import Thresholds
 
 from .conftest import DATA_DIR, OUT_DIR, SLICES_DIR
 
@@ -204,3 +205,47 @@ def test_save_refuses_a_folder_with_other_files(tmp_path: Path) -> None:
 
 def test_safe_title() -> None:
     assert safe_title("  A # b | c\r\nd ") == "A b c d"
+
+
+TENABILITY_DEVICES = """\
+&DEVC ID='VIS', QUANTITY='VISIBILITY', XYZ=0.5,0.5,0.8 /
+&DEVC ID='TC', QUANTITY='TEMPERATURE', XYZ=0.5,0.5,0.8 /
+&TAIL /"""
+
+
+def _tenability_case(tmp_path: Path, name: str) -> ReportRun:
+    item = _case(tmp_path, name, slices=False)
+    text = item.input_file.read_text(encoding="utf-8")
+    item.input_file.write_text(text.replace("&TAIL /", TENABILITY_DEVICES), "utf-8")
+    return item
+
+
+def test_report_tenability_section(tmp_path: Path) -> None:
+    main = _tenability_case(tmp_path, "main")
+    report = build_report([main], "2026-01-01 10:00", "1.2.3")
+    text = report.markdown
+    assert "## Tenability (ASET)" in text
+    assert "visibility below 10 m, gas temperature above 60 °C" in text
+    # TC reaches 60 C at 0.4 s (20 -> 70 C in 0.5 s), before VIS falls to 10 m.
+    assert "| main/main.fds | 0.667 (VIS) | 0.4 (TC) | no device |" in text
+    assert "| **0.4** |" in text
+    assert "Assumptions (reviewed by the engineer):" in text
+    assert report.summary["aset_s"] == {"main/main.fds": pytest.approx(0.4)}
+    assert not any(
+        "tenability" in note
+        for note in report.summary["points_to_check"]  # type: ignore[union-attr]
+    )
+
+
+def test_report_tenability_limits_can_be_changed(tmp_path: Path) -> None:
+    main = _tenability_case(tmp_path, "main")
+    report = build_report(
+        [main], "2026-01-01 10:00", "1.2.3", tenability=Thresholds(temperature_c=100.0)
+    )
+    assert "gas temperature above 100 °C" in report.markdown
+    assert (
+        "| main/main.fds | 0.667 (VIS) | not reached | no device |" in report.markdown
+    )
+    assert report.summary["aset_s"] == {"main/main.fds": pytest.approx(2 / 3)}
+    with pytest.raises(ReportError, match="fed threshold must be a positive"):
+        build_report([main], "2026", "1", tenability=Thresholds(fed=0.0))

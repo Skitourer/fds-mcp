@@ -21,7 +21,8 @@ def register_guide(mcp: MCPServer) -> None:
                 "best_practices" (set-up checklist), "common_errors" (FDS
                 error messages, causes and fixes), "outputs" (FDS output files) or
                 "vehicle_fires" (car fire curve, HF from batteries, sources and
-                limits).
+                limits) or "tenability" (ASET criteria, default limits and their
+                sources, FED/FEC formulas, assumptions).
 
         Returns:
             `topic`, `content` (Markdown) and `other_topics`.

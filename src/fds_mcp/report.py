@@ -12,6 +12,7 @@ import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from .comparison import ComparisonError, Run, find_column
 from .fires import characteristic_diameter, find_fires, fire_cell_size
@@ -23,6 +24,15 @@ from .plots import PlotError, plot_plane, plot_results
 from .results import Crossing, ResultsError, is_local_file, read_fds_csv
 from .slices import load_index, read_plane
 from .summary import summarize_records
+from .tenability import (
+    ASSUMPTIONS,
+    CRITERIA,
+    IRRITANT_PPM,
+    TenabilityError,
+    Thresholds,
+    assess_run,
+    check_thresholds,
+)
 from .validation import validate_records
 
 MAX_RUNS = 4
@@ -86,11 +96,17 @@ def build_report(
     version: str,
     title: str | None = None,
     thresholds: list[Threshold] | None = None,
+    tenability: Thresholds | None = None,
 ) -> StudyReport:
     """Assemble the report of a study; ``generated`` is the date shown in it."""
     if not 1 <= len(runs) <= MAX_RUNS:
         raise ReportError(f"give 1 to {MAX_RUNS} runs ({len(runs)} given).")
     limits = _check_thresholds(thresholds or [])
+    tenability = tenability or Thresholds()
+    try:
+        check_thresholds(tenability)
+    except TenabilityError as error:
+        raise ReportError(str(error)) from error
     records = [_records(item) for item in runs]
     builder = _Builder()
     main = runs[0].run.chid
@@ -106,6 +122,7 @@ def build_report(
     _checks_section(builder, runs, records)
     _hrr_section(builder, runs, limits)
     _device_sections(builder, runs, limits)
+    aset = _tenability_section(builder, runs, tenability)
     _slice_section(builder, runs[0])
     if builder.notes:
         builder.add("## Points to check", "", *[f"- {note}" for note in builder.notes])
@@ -117,6 +134,7 @@ def build_report(
             "runs": states,
             "charts": len(builder.images),
             "threshold_crossings": builder.crossings,
+            "aset_s": aset,
             "points_to_check": builder.notes,
         },
     )
@@ -283,6 +301,78 @@ def _device_sections(
             f"{', '.join(columns[len(shown) :])}.",
             "",
         )
+
+
+CRITERION_TITLES = {
+    "visibility": "Visibility",
+    "temperature": "Temperature",
+    "radiant_flux": "Radiant flux",
+    "fed": "FED",
+    "fec": "FEC",
+}
+
+
+def _tenability_section(
+    builder: _Builder, runs: list[ReportRun], thresholds: Thresholds
+) -> dict[str, float | None]:
+    """ASET of each run: first time per criterion, with the values and assumptions."""
+    limits = {**IRRITANT_PPM, **thresholds.irritant_ppm}
+    irritants = ", ".join(f"{name} {value:g}" for name, value in limits.items())
+    builder.add(
+        "## Tenability (ASET)",
+        "",
+        f"Limits: visibility below {thresholds.visibility_m:g} m, gas temperature "
+        f"above {thresholds.temperature_c:g} °C, radiant flux above "
+        f"{thresholds.radiant_flux_kw_m2:g} kW/m², FED above {thresholds.fed:g}, "
+        f"FEC above {thresholds.fec:g} (F_i in ppm: {irritants}). First time (s) "
+        "each limit is reached at any device; ASET is the earliest.",
+        "",
+        "| Run | "
+        + " | ".join(CRITERION_TITLES[name] for name in CRITERIA)
+        + " | ASET |",
+        "|---" * (len(CRITERIA) + 2) + "|",
+    )
+    asets: dict[str, float | None] = {}
+    for item in runs:
+        run = item.run
+        try:
+            result = assess_run(run.directory, run.chid, item.input_file, thresholds)
+        except TenabilityError as error:
+            builder.add(f"| {run.label} |" + " |" * len(CRITERIA) + " not assessed |")
+            builder.notes.append(f"{run.label}: tenability not assessed, {error}")
+            continue
+        criteria = cast(list[dict[str, object]], result["criteria"])
+        cells = [_criterion_cell(criterion) for criterion in criteria]
+        aset = result["aset_s"]
+        asets[run.label] = aset if isinstance(aset, float) else None
+        builder.add(f"| {run.label} | {' | '.join(cells)} | {_aset_cell(result)} |")
+    builder.add(
+        "",
+        '"no device": the run has no device for this criterion '
+        "(fds_check_tenability gives the records to add).",
+        "",
+        "Assumptions (reviewed by the engineer):",
+        "",
+        *[f"- {assumption}" for assumption in ASSUMPTIONS],
+        "",
+    )
+    return asets
+
+
+def _criterion_cell(criterion: dict[str, object]) -> str:
+    if not criterion["locations"]:
+        return "no device"
+    time = criterion["first_time_s"]
+    if time is None:
+        return "not reached"
+    return f"{_number(time)} ({criterion['first_location']})"
+
+
+def _aset_cell(result: dict[str, object]) -> str:
+    aset = result["aset_s"]
+    if aset is None:
+        return f"> {_number(result['end_time_s'])}"
+    return f"**{_number(aset)}**"
 
 
 def _device_columns(run: Run) -> list[str]:

@@ -18,6 +18,7 @@ from .report import register_report_tools
 from .results import register_result_tools
 from .simulation import register_simulation_tools
 from .slices import register_slice_tools
+from .tenability import register_tenability_tools
 from .variants import register_variant_tools
 
 
@@ -38,6 +39,7 @@ def register_tools(mcp: MCPServer, settings: Settings) -> None:
     register_comparison_tools(mcp, paths)
     register_slice_tools(mcp, paths)
     register_plot_tools(mcp, paths)
+    register_tenability_tools(mcp, paths)
     register_report_tools(mcp, paths)
     remote = (
         RemoteRunner(settings.remote, SshCluster(settings.remote))

@@ -33,14 +33,18 @@ Typical sequence for an FDS input file (`.fds`):
    an escape route, and with `threshold` when it first drops below a tenability limit.
 7. `fds_plot_results` and `fds_plot_slice` — show the user a curve (HRR, devices,
    several runs) or a map of a plane at one time as an image, with its key numbers.
-8. `fds_write_report` — at the end of a study, a Markdown report with charts next to
+8. `fds_check_tenability` — the ASET of a run: first time each tenability criterion
+   (visibility, temperature, radiant flux, FED, FEC) is reached at each device, with
+   the limits and assumptions used; show them to the user (topic `tenability`).
+9. `fds_write_report` — at the end of a study, a Markdown report with charts next to
    the main case (variants and mesh sensitivity runs after it), with tenability
    thresholds such as visibility below 10 m; show the user its points to check.
 
 Issue levels: `error` = must be fixed before running; `warning` = probably a mistake;
 `info` = worth knowing.
 
-Other topics: `mesh_resolution`, `best_practices`, `common_errors`, `outputs`.
+Other topics: `mesh_resolution`, `best_practices`, `common_errors`, `outputs`,
+`vehicle_fires`, `tenability`.
 
 Paths: relative paths are resolved against the server's workspace; when the server runs
 over HTTP, files outside its workspace are refused.

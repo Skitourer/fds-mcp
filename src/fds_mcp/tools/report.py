@@ -22,6 +22,7 @@ from ..report import (
 )
 from ..results import ResultsError
 from ..runner import LaunchError
+from ..tenability import Thresholds as TenabilityThresholds
 from .common import tool
 from .comparison import run_of_input
 from .files import WRITES
@@ -39,6 +40,7 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         inputs: list[str],
         title: str | None = None,
         thresholds: list[Threshold] | None = None,
+        tenability: TenabilityThresholds | None = None,
     ) -> dict[str, object]:
         """Write a Markdown study report with PNG charts for 1 to 4 finished runs.
 
@@ -47,8 +49,10 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
         runs. The report has, per run, the case (cells, cell size, T_END, fire,
         D*/dx), the input checks, how the run ended, the HRR against the prescribed
         HRR, then curves and tables for the HRR and every device (up to 8) across
-        the runs, maps of the plane slices of the main case at its last output time,
-        and the points to check. It is written in the folder CHID_report next to
+        the runs, the tenability criteria and ASET of each run (as
+        fds_check_tenability, with the limits and assumptions used), maps of the
+        plane slices of the main case at its last output time, and the points to
+        check. It is written in the folder CHID_report next to
         the main case (report.md and PNG files), replacing an earlier report there.
 
         Args:
@@ -58,10 +62,14 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             thresholds: limits drawn on the charts and reported as first
                 crossing times, e.g. [{"column": "VIS_EXIT", "value": 10,
                 "crossing": "below"}]; column is "HRR" or a DEVC ID.
+            tenability: limits of the ASET section, defaults {"visibility_m": 10,
+                "temperature_c": 60, "radiant_flux_kw_m2": 2.5, "fed": 0.3,
+                "fec": 0.3, "irritant_ppm": {"HF": 500, ...}}; give only those to
+                change.
 
         Returns:
             `report` (path of report.md), `files` written, a `summary` (runs and
-            their state, threshold crossings, points to check) and `markdown`, the
+            their state, threshold crossings, ASET per run, points to check) and `markdown`, the
             report text (cut beyond 12000 characters) to show to the user.
         """
         if not 1 <= len(inputs) <= MAX_RUNS:
@@ -79,6 +87,7 @@ def register_report_tools(mcp: MCPServer, paths: PathPolicy) -> None:
                 version=package_version(),
                 title=title,
                 thresholds=thresholds,
+                tenability=tenability,
             )
             written = save_report(report, report_folder(runs[0].run))
         except (
