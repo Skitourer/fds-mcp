@@ -19,3 +19,4 @@ Architecture decision records: context, decision, consequences and rejected alte
 - [ADR 0015 – Tools write input files](0015-tools-write-input-files.md)
 - [ADR 0016 – Room fire case builder](0016-case-builder.md)
 - [ADR 0017 – Case variants](0017-case-variants.md)
+- [ADR 0018 – Charts returned as images](0018-charts-as-images.md)

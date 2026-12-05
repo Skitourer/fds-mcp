@@ -274,6 +274,14 @@ def test_tools_compare_a_mesh_sensitivity_pair(
     assert reference["max"] > 0 and other["max"] > 0
     assert other["difference"]["max_abs"] >= 0
     assert reference["first_crossing_s"] is not None
+    chart = asyncio.run(
+        server.call_tool(
+            "fds_plot_results",
+            {"inputs": ["coarse.fds", "fine.fds"], "columns": ["HRR"]},
+        )
+    )
+    assert isinstance(chart, CallToolResult)
+    assert [item.type for item in chart.content] == ["text", "image"]
 
 
 def test_tools_restart_a_stopped_simulation(

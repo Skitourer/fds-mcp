@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import inspect
 import json
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from fds_mcp.server import build_server
 from .conftest import DATA_DIR, MINIMAL_CASE, RESULTS_DIR, SLICES_DIR
 
 Call = Callable[..., dict[str, Any]]
+PNG_SIGNATURE = bytes.fromhex("89504e470d0a1a0a")
 EXPECTED_TOOLS = {
     "fds_validate_input",
     "fds_summarize_input",
@@ -36,6 +38,8 @@ EXPECTED_TOOLS = {
     "fds_edit_input",
     "fds_build_case",
     "fds_create_variant",
+    "fds_plot_results",
+    "fds_plot_slice",
 }
 
 
@@ -65,6 +69,8 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_get_guide",
         "fds_list_files",
         "fds_read_input",
+        "fds_plot_results",
+        "fds_plot_slice",
     ):
         assert tools[name].annotations.read_only_hint is True
     for name in (
@@ -376,3 +382,57 @@ def test_workspace_confines_paths(
         call("fds_validate_input", path="link.fds")
     with pytest.raises(ToolError, match=r"resolved against \.\)"):
         call("fds_summarize_input", path="absent.fds")
+
+
+def _chart(server: MCPServer, tool: str, **arguments: object) -> dict[str, Any]:
+    """Call a chart tool: a JSON summary, then a PNG image."""
+    result = asyncio.run(server.call_tool(tool, arguments))
+    assert isinstance(result, CallToolResult)
+    assert not result.is_error
+    text, image = result.content
+    assert text.type == "text"
+    assert image.type == "image"
+    assert image.mime_type == "image/png"
+    assert base64.b64decode(image.data).startswith(PNG_SIGNATURE)
+    return json.loads(text.text)
+
+
+def test_plot_results(server: MCPServer, call: Call, tmp_path: Path) -> None:
+    coarse = _copied_run(tmp_path, "coarse", 1.0)
+    fine = _copied_run(tmp_path, "fine", 1.1)
+    summary = _chart(
+        server,
+        "fds_plot_results",
+        inputs=[str(coarse), str(fine)],
+        columns=["HRR"],
+        threshold=5.0,
+    )
+    assert summary["unit"] == "kW"
+    assert len(summary["curves"]) == 2
+    assert summary["curves"][1]["max"] == pytest.approx(
+        1.1 * summary["curves"][0]["max"], rel=1e-4
+    )
+    with pytest.raises(ToolError, match="at least one"):
+        call("fds_plot_results", inputs=[], columns=["HRR"])
+    with pytest.raises(ToolError, match="given twice"):
+        call("fds_plot_results", inputs=[str(coarse), str(coarse)], columns=["HRR"])
+    with pytest.raises(ToolError, match="not found in"):
+        call("fds_plot_results", inputs=[str(coarse)], columns=["NOPE"])
+
+
+def test_plot_slice(server: MCPServer, call: Call) -> None:
+    summary = _chart(
+        server,
+        "fds_plot_slice",
+        directory=str(SLICES_DIR),
+        chid="slices",
+        slice_number=2,
+        value_max=25.0,
+    )
+    assert summary["location"] == "z = 0.65 m"
+    assert summary["slice"] == 2
+    assert summary["color_scale"][1] == 25.0
+    with pytest.raises(ToolError, match="give a slice number"):
+        call("fds_plot_slice", directory=str(SLICES_DIR), chid="slices", slice_number=0)
+    with pytest.raises(ToolError, match="slice 7 does not exist"):
+        call("fds_plot_slice", directory=str(SLICES_DIR), chid="slices", slice_number=7)

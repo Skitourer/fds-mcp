@@ -7,7 +7,8 @@ Claude, GitHub Copilot in VS Code, Cursor, Gemini CLI, ChatGPT, local models —
 - **check an `.fds` file** before spending hours of CPU on it;
 - **summarise the case**: meshes, cells, fires, devices, outputs;
 - **run FDS and follow the run**, then stop it cleanly;
-- **read the results**: `_hrr.csv`, `_devc.csv` and slice files;
+- **read the results**: `_hrr.csv`, `_devc.csv` and slice files, and **plot them** as
+  images (curves, slice maps);
 - get **FDS modelling help** (mesh resolution, best practices, common errors).
 
 Intended for fire safety engineers and researchers who use FDS. Status: alpha.

@@ -7,7 +7,8 @@ sont absolus ou relatifs au
 
 Ordre habituel : `fds_validate_input` → `fds_summarize_input` → `fds_run_simulation` →
 `fds_get_status` jusqu'à la fin du calcul → `fds_read_results` et `fds_read_slice` ;
-`fds_compare_results` pour comparer des calculs.
+`fds_compare_results` pour comparer des calculs ; `fds_plot_results` et `fds_plot_slice`
+pour les montrer en images.
 
 ## Fichiers d'entrée
 
@@ -50,6 +51,8 @@ Détails et réglages : [Lancer FDS](running-fds.md).
 | `fds_read_results(directory, chid, file, column, t_start, t_end, threshold, crossing, …)` | `file` = `all`/`hrr`/`devc` : colonnes, unités, min/max/instant du max/valeur finale, aperçu borné ; avec `column`, une série sur une plage de temps, sous-échantillonnée. Avec `threshold` et `crossing` (`above`/`below`) : premier instant où chaque colonne franchit le seuil, interpolé à partir de toutes les lignes (critères de tenabilité, [ADR 0010](adr/0010-threshold-crossings-in-read-results.md)). La vue d'ensemble ajoute `hrr_check` : HRR moyen obtenu face au HRR prescrit par le fichier d'entrée (HRRPUA x surface, `RAMP_Q`/`TAU_Q`), verdict `as prescribed`/`below`/`above` et ce qu'il faut vérifier, par exemple un feu sous-ventilé ([ADR 0013](adr/0013-hrr-check.md)). |
 | `fds_compare_results(inputs, column, t_start, t_end, threshold, crossing, max_points)` | Une colonne (HRR ou un ID de DEVC) de 2 à 4 calculs donnés par leurs fichiers `.fds`, référence en premier : les autres sont interpolés sur les instants de la référence, sur la plage de temps commune. Par calcul max, instant du max, valeur finale, franchissement de seuil optionnel ; pour chaque autre calcul écart absolu maximal et moyen et écart maximal rapporté au pic de la référence ; points alignés bornés. Pour les études de sensibilité au maillage et les variantes ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times, point, threshold, crossing)` | Sans `slice_number` : les slices structurées (`&SLCF`) du cas, numérotées, avec grandeur, unité et plan (`y = 0.4 m`). Avec un numéro : minimum, maximum et moyenne de ce plan sur tous les maillages à chaque instant de sortie (liste bornée), extrêmes globaux avec instant et position. Avec un `point` [x, y, z] : la valeur au cours du temps au point de slice le plus proche (sans interpolation ; sur un plan, la coordonnée perpendiculaire est ignorée), avec sa distance, des statistiques et, avec `threshold`, le premier instant où il est franchi. Lit directement `CHID.smv` et `CHID_*.sf`. |
+| `fds_plot_results(inputs, columns, t_start, t_end, threshold, crossing)` | Graphique PNG de 1 à 4 colonnes (HRR ou ID de DEVC, même unité) de 1 à 4 calculs donnés par leurs fichiers `.fds`, 8 courbes au plus, avec une ligne de seuil en tirets facultative. Renvoie un résumé JSON (par courbe max, instant du max, valeur finale, premier franchissement) puis l'image, que les clients de chat affichent ([ADR 0018](adr/0018-charts-as-images.md)). |
+| `fds_plot_slice(directory, chid, slice_number, time, value_min, value_max)` | Carte PNG en couleurs d'une slice plane à l'instant de sortie le plus proche de `time` (le dernier par défaut), tous les maillages sur une même échelle, fixable par `value_min` et `value_max` (par exemple visibilité de 0 à 30 m). Renvoie un résumé (grandeur, plan, instant tracé, min, max) puis l'image. Les slices volumiques sont refusées. |
 
 ## Guide
 

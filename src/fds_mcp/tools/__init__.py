@@ -12,6 +12,7 @@ from .files import register_file_tools
 from .guide import register_guide
 from .inputs import register_input_tools
 from .paths import PathPolicy
+from .plots import register_plot_tools
 from .results import register_result_tools
 from .simulation import register_simulation_tools
 from .slices import register_slice_tools
@@ -34,5 +35,6 @@ def register_tools(mcp: MCPServer, settings: Settings) -> None:
     register_result_tools(mcp, paths)
     register_comparison_tools(mcp, paths)
     register_slice_tools(mcp, paths)
+    register_plot_tools(mcp, paths)
     register_simulation_tools(mcp, paths, manager)
     register_guide(mcp)

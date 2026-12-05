@@ -11,7 +11,7 @@ flowchart LR
     tools --> parser[parser.py<br>enregistrements namelist]
     parser --> validation[validation.py<br>summary.py]
     validation --> geometry[geometry.py<br>fires.py]
-    tools --> results[results.py<br>comparison.py<br>slices.py<br>hrrcheck.py]
+    tools --> results[results.py<br>comparison.py<br>slices.py<br>hrrcheck.py<br>plots.py]
     tools --> runner[runner.py<br>processus FDS]
     runner --> outfile[outfile.py<br>CHID.out]
     tools --> guide[guide.py<br>data/guide]
@@ -26,6 +26,7 @@ flowchart LR
 | `results.py`, `slices.py` | Lecteur des CSV FDS ; index `CHID.smv` et lecteur des slices `.sf` ([ADR 0006](adr/0006-own-slice-reader.md)). |
 | `hrrcheck.py` | HRR obtenu face au HRR prescrit par les brûleurs (`hrr_check`, [ADR 0013](adr/0013-hrr-check.md)). |
 | `comparison.py` | Une colonne de plusieurs calculs alignée sur les instants de la référence ([ADR 0011](adr/0011-comparing-runs.md)). |
+| `plots.py` | Graphiques PNG : courbes au cours du temps et cartes de slices planes, avec matplotlib ([ADR 0018](adr/0018-charts-as-images.md)). |
 | `runner.py`, `outfile.py` | Contrôles avant lancement et processus FDS ; parseur de `CHID.out` ([ADR 0007](adr/0007-running-fds-from-the-server.md)). |
 | `steps.py` | Vitesse et temps restant à partir de `CHID_steps.csv` (`fds_get_status`). |
 | `inputedit.py` | Fixe ou retire un paramètre d'un fichier d'entrée en conservant le reste du texte (reprise, [ADR 0012](adr/0012-restart-edits-the-input-file.md) ; `fds_edit_input`). |

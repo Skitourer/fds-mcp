@@ -73,7 +73,8 @@ def interpolate(
     return result
 
 
-def _find_column(run: Run, column: str) -> tuple[CsvTable, int]:
+def find_column(run: Run, column: str) -> tuple[CsvTable, int]:
+    """The CSV table of a run holding ``column`` and the column's index in it."""
     files = result_files(run.directory, run.chid)
     if not files:
         raise ComparisonError(
@@ -99,7 +100,7 @@ def _columns(
 ) -> list[_Column]:
     columns: list[_Column] = []
     for run in runs:
-        table, index = _find_column(run, column)
+        table, index = find_column(run, column)
         window = [
             row
             for row in in_window(table.rows, t_start, t_end)

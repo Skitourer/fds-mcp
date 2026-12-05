@@ -8,7 +8,8 @@ locaux — peut :
 - **vérifier un fichier `.fds`** avant de lancer des heures de calcul ;
 - **résumer le cas** : maillages, cellules, feux, capteurs, sorties ;
 - **lancer FDS et suivre le calcul**, puis l'arrêter proprement ;
-- **lire les résultats** : `_hrr.csv`, `_devc.csv` et fichiers de slices ;
+- **lire les résultats** : `_hrr.csv`, `_devc.csv` et fichiers de slices, et **les
+  tracer** en images (courbes, cartes de slices) ;
 - obtenir de **l'aide à la modélisation FDS** (résolution du maillage, bonnes
   pratiques, erreurs fréquentes).
 

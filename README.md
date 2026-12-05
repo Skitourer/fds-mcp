@@ -6,7 +6,7 @@
 [Fire Dynamics Simulator](https://github.com/firemodels/fds) (FDS, NIST). Any MCP
 client (Claude, GitHub Copilot in VS Code, Cursor, Gemini CLI, ChatGPT, local models)
 can **check an `.fds` file before spending hours of CPU on it**, **summarise the case**,
-**run FDS and follow the run**, **read the results** (`_hrr.csv`, `_devc.csv`, slices)
+**run FDS and follow the run**, **read the results** (`_hrr.csv`, `_devc.csv`, slices), **plot them as images**
 and get **FDS modelling help**. Intended for fire safety engineers and researchers who
 use FDS.
 

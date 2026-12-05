@@ -67,7 +67,7 @@ def register_comparison_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             raise ToolError("the same input file is given twice: give different runs.")
         try:
             return compare_runs(
-                [_run(paths, path) for path in files],
+                [run_of_input(paths, path) for path in files],
                 column,
                 t_start=t_start,
                 t_end=t_end,
@@ -79,7 +79,7 @@ def register_comparison_tools(mcp: MCPServer, paths: PathPolicy) -> None:
             raise ToolError(str(error)) from error
 
 
-def _run(paths: PathPolicy, input_file: Path) -> Run:
+def run_of_input(paths: PathPolicy, input_file: Path) -> Run:
     """The outputs of an input file: its folder and the CHID FDS gives them."""
     chid = case_chid(parse_file(input_file), input_file)
     return Run(label=paths.display(input_file), directory=input_file.parent, chid=chid)

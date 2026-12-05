@@ -14,6 +14,7 @@ from fds_mcp.slices import (
     SliceError,
     list_slices,
     parse_smv,
+    read_plane,
     read_slice,
     read_slice_point,
     slice_location,
@@ -227,3 +228,56 @@ def test_point_with_an_empty_window_or_an_invalid_threshold() -> None:
         read_slice_point(
             SLICES_DIR, "slices", 2, [0.85, 0.35, 0.65], threshold=math.nan
         )
+
+
+def _plane_values(plane: Any) -> list[tuple[float, float, float]]:
+    return [
+        (column, row, value)
+        for grid in plane.grids
+        for row, line in zip(grid.rows, grid.values, strict=True)
+        for column, value in zip(grid.columns, line, strict=True)
+    ]
+
+
+def test_plane_at_the_nearest_output_time() -> None:
+    plane = read_plane(SLICES_DIR, "slices", 1, time=0.75)
+    assert plane.time == pytest.approx(0.742121)
+    assert plane.axes == ("x", "z")
+    values = _plane_values(plane)
+    assert len(values) == 198
+    # The overall maximum of fds_read_slice: 515.5 at x = 1.0, z = 0.0.
+    column, row, value = max(values, key=lambda item: item[2])
+    assert (column, row, value) == pytest.approx((1.0, 0.0, 515.51904296875))
+
+
+def test_cell_centred_plane_at_the_last_time() -> None:
+    plane = read_plane(SLICES_DIR, "slices", 2)
+    assert plane.time == pytest.approx(1.0)
+    assert plane.axes == ("x", "y")
+    first = plane.grids[0]
+    assert first.columns[0] == pytest.approx(0.05)
+    assert first.rows == pytest.approx([0.05 + 0.1 * row for row in range(8)])
+    values = [value for _, _, value in _plane_values(plane)]
+    assert len(values) == 160
+    assert math.fsum(values) / len(values) == pytest.approx(20.0203800201416)
+
+
+def test_plane_errors(tmp_path: Path) -> None:
+    with pytest.raises(SliceError, match="slice 9 does not exist"):
+        read_plane(SLICES_DIR, "slices", 9)
+    folder = _copy_case(tmp_path)
+    smv = folder / "slices.smv"
+    smv.write_text(
+        smv.read_text(encoding="utf-8").replace(
+            "     0    10     4     4     0     8 !",
+            "     0    10     0     8     0     8 !",
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(SliceError, match="volume"):
+        read_plane(folder, "slices", 1)
+    for path in folder.glob("slices_2_*.sf"):
+        with path.open("r+b") as stream:
+            stream.truncate(3 * (30 + 8) + 24 + 8)
+    with pytest.raises(SliceError, match="no output time yet"):
+        read_plane(folder, "slices", 2)

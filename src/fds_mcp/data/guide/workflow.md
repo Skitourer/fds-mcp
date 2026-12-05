@@ -31,6 +31,8 @@ Typical sequence for an FDS input file (`.fds`):
    maximum and mean over time of one plane, e.g. temperature or visibility.
    With `point`, the value over time at one place, e.g. visibility at head height on
    an escape route, and with `threshold` when it first drops below a tenability limit.
+7. `fds_plot_results` and `fds_plot_slice` — show the user a curve (HRR, devices,
+   several runs) or a map of a plane at one time as an image, with its key numbers.
 
 Issue levels: `error` = must be fixed before running; `warning` = probably a mistake;
 `info` = worth knowing.
