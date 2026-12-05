@@ -29,6 +29,7 @@ FDS_ENV = "FDS_MCP_REMOTE_FDS"
 MPIEXEC_ENV = "FDS_MCP_REMOTE_MPIEXEC"
 PARTITION_ENV = "FDS_MCP_SLURM_PARTITION"
 ACCOUNT_ENV = "FDS_MCP_SLURM_ACCOUNT"
+OPTIONS_ENV = "FDS_MCP_SLURM_OPTIONS"
 SSH_ENV = "FDS_MCP_SSH"
 SCP_ENV = "FDS_MCP_SCP"
 
@@ -37,6 +38,20 @@ SAFE_HOST = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.@-]*")
 SAFE_REMOTE_DIR = re.compile(r"/[A-Za-z0-9_.\-/]*")
 SAFE_NAME = re.compile(r"[A-Za-z0-9_.\-]+")
 SAFE_JOB_ID = re.compile(r"[0-9]+")
+# Long sbatch options only (--name or --name=value): one #SBATCH line each, nothing
+# a shell or Slurm could read as another directive.
+SAFE_SLURM_OPTION = re.compile(r"--([a-z][a-z0-9-]*)(=[A-Za-z0-9_.,:=@%+/-]+)?")
+# Options fds-mcp writes itself from the tool parameters.
+MANAGED_SLURM_OPTIONS = {
+    "job-name",
+    "ntasks",
+    "cpus-per-task",
+    "time",
+    "output",
+    "error",
+    "partition",
+    "account",
+}
 MAX_WALL_TIME_MIN = 30 * 24 * 60
 JOB_SCRIPT_SUFFIX = ".job.sh"
 RECORD_SUFFIX = ".remote.json"
@@ -74,6 +89,7 @@ class RemoteSettings:
     mpiexec: str = "mpiexec"
     partition: str | None = None
     account: str | None = None
+    slurm_options: tuple[str, ...] = ()
     ssh: tuple[str, ...] = ("ssh",)
     scp: tuple[str, ...] = ("scp",)
 
@@ -106,6 +122,7 @@ def remote_settings(environment: Mapping[str, str]) -> RemoteSettings | None:
         mpiexec=environment.get(MPIEXEC_ENV, "").strip() or "mpiexec",
         partition=_optional_name(environment, PARTITION_ENV),
         account=_optional_name(environment, ACCOUNT_ENV),
+        slurm_options=_slurm_options(environment.get(OPTIONS_ENV, "")),
         ssh=tuple(shlex.split(environment.get(SSH_ENV, "ssh"))) or ("ssh",),
         scp=tuple(shlex.split(environment.get(SCP_ENV, "scp"))) or ("scp",),
     )
@@ -118,6 +135,24 @@ def _optional_name(environment: Mapping[str, str], name: str) -> str | None:
     if not SAFE_NAME.fullmatch(value):
         raise RemoteError(f"{name} may only contain letters, digits, '.', '_', '-'.")
     return value
+
+
+def _slurm_options(value: str) -> tuple[str, ...]:
+    options = tuple(value.split())
+    for option in options:
+        match = SAFE_SLURM_OPTION.fullmatch(option)
+        if match is None:
+            raise RemoteError(
+                f"{OPTIONS_ENV}: '{option}' is not a long sbatch option such as "
+                "--qos=normal or --mem-per-cpu=2G (use the --name=value form)."
+            )
+        if match.group(1) in MANAGED_SLURM_OPTIONS:
+            raise RemoteError(
+                f"{OPTIONS_ENV}: --{match.group(1)} is set by fds-mcp-server (tool "
+                "parameters, FDS_MCP_SLURM_PARTITION, FDS_MCP_SLURM_ACCOUNT); "
+                "remove it."
+            )
+    return options
 
 
 def remote_folder(settings: RemoteSettings, local_folder: Path) -> str:
@@ -161,6 +196,7 @@ def job_script(
         directives.append(f"--partition={settings.partition}")
     if settings.account:
         directives.append(f"--account={settings.account}")
+    directives.extend(settings.slurm_options)
     launcher = settings.fds
     if mpi_processes > 1:
         launcher = f"{settings.mpiexec} -n {mpi_processes} {settings.fds}"
