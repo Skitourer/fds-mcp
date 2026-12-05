@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it with the metadata below."
+title: "fds-mcp-server: MCP server for Fire Dynamics Simulator (FDS)"
+type: software
+authors:
+  - alias: Skitourer
+license: MIT
+repository-code: "https://github.com/Skitourer/fds-mcp-server"
+url: "https://skitourer.github.io/fds-mcp-server/"
+# Concept DOI: always resolves to the latest version archived on Zenodo.
+doi: 10.5281/zenodo.24865874
+keywords:
+  - Fire Dynamics Simulator
+  - FDS
+  - fire safety engineering
+  - Model Context Protocol
+  - MCP
