@@ -308,6 +308,7 @@ src/fds_mcp/
   slices.py      CHID.smv index and .sf slice reader (fds_read_slice)
   plots.py       PNG charts: curves over time, plane slice maps (fds_plot_results,
                  fds_plot_slice)
+  report.py      study report: Markdown and charts of 1 to 4 runs (fds_write_report)
   outfile.py     CHID.out parser (for fds_get_status)
   steps.py       speed and remaining time from CHID_steps.csv (fds_get_status)
   runner.py      launch checks (pure) and JobManager (FDS processes, queue, CHID.log,

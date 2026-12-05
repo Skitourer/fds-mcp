@@ -5,12 +5,11 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
-from .config import Settings, execution_settings
+from .config import Settings, execution_settings, package_version
 from .http import TOKEN_ENV, check_token, run_http
 from .tools import register_tools
 
@@ -22,7 +21,8 @@ INSTRUCTIONS = (
     "files. Usual order: fds_validate_input, fds_summarize_input, fds_run_simulation "
     "then fds_get_status until the run ends, then fds_read_results and fds_read_slice; "
     "fds_compare_results compares runs (mesh sensitivity, variants); "
-    "fds_plot_results and fds_plot_slice show curves and slice maps as images. "
+    "fds_plot_results and fds_plot_slice show curves and slice maps as images; "
+    "fds_write_report writes a study report (Markdown and charts) at the end. "
     "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
     "best_practices, common_errors, outputs). Clients without file access use "
     "fds_list_files, fds_read_input, fds_write_input and fds_edit_input to create and "
@@ -30,14 +30,6 @@ INSTRUCTIONS = (
     "and fds_create_variant derives a variant (changed parameters, finer mesh). "
     "Relative paths are resolved against the server workspace."
 )
-
-
-def package_version() -> str:
-    """Installed version of the distribution."""
-    try:
-        return version("fds-mcp-server")
-    except PackageNotFoundError:  # pragma: no cover - source tree without install
-        return "unknown"
 
 
 def build_server(settings: Settings | None = None) -> MCPServer:

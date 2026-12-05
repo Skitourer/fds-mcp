@@ -57,6 +57,19 @@ def characteristic_diameter(hrr_kw: float) -> float:
     return (hrr_kw / scale) ** 0.4
 
 
+def fire_cell_size(fire: Fire, domain: Domain) -> float | None:
+    """Cell size at the fire: the finest of the meshes holding its location.
+
+    None when the fire has no location or lies outside every mesh.
+    """
+    if fire.location is None:
+        return None
+    meshes = domain.meshes_containing(fire.location)
+    if not meshes:
+        return None
+    return min(mesh.max_cell_size for mesh in meshes)
+
+
 def resolution_category(ratio: float) -> str:
     """Name the D*/dx band using the 4 / 10 / 16 thresholds."""
     coarse, moderate, fine = RESOLUTION_THRESHOLDS

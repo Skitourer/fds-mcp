@@ -9,7 +9,7 @@ locaux — peut :
 - **résumer le cas** : maillages, cellules, feux, capteurs, sorties ;
 - **lancer FDS et suivre le calcul**, puis l'arrêter proprement ;
 - **lire les résultats** : `_hrr.csv`, `_devc.csv` et fichiers de slices, et **les
-  tracer** en images (courbes, cartes de slices) ;
+  tracer** en images (courbes, cartes de slices) et **rédiger un rapport d'étude** ;
 - obtenir de **l'aide à la modélisation FDS** (résolution du maillage, bonnes
   pratiques, erreurs fréquentes).
 
