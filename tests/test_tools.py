@@ -19,6 +19,7 @@ from fds_mcp.config import Settings
 from fds_mcp.server import build_server
 
 from .conftest import DATA_DIR, MINIMAL_CASE, RESULTS_DIR, SLICES_DIR
+from .test_report import _case as _report_case  # pyright: ignore[reportPrivateUsage]
 
 Call = Callable[..., dict[str, Any]]
 PNG_SIGNATURE = bytes.fromhex("89504e470d0a1a0a")
@@ -40,6 +41,7 @@ EXPECTED_TOOLS = {
     "fds_create_variant",
     "fds_plot_results",
     "fds_plot_slice",
+    "fds_write_report",
 }
 
 
@@ -79,6 +81,7 @@ def test_read_only_annotations(server: MCPServer) -> None:
         "fds_edit_input",
         "fds_build_case",
         "fds_create_variant",
+        "fds_write_report",
     ):
         assert tools[name].annotations.destructive_hint is True
 
@@ -436,3 +439,38 @@ def test_plot_slice(server: MCPServer, call: Call) -> None:
         call("fds_plot_slice", directory=str(SLICES_DIR), chid="slices", slice_number=0)
     with pytest.raises(ToolError, match="slice 7 does not exist"):
         call("fds_plot_slice", directory=str(SLICES_DIR), chid="slices", slice_number=7)
+
+
+def test_write_report(call: Call, tmp_path: Path) -> None:
+    main = _report_case(tmp_path)
+    report = call(
+        "fds_write_report",
+        inputs=[str(main.input_file)],
+        title="Burner",
+        thresholds=[{"column": "VIS", "value": 10, "crossing": "below"}],
+    )
+    folder = tmp_path / "slices" / "slices_report"
+    assert Path(report["report"]) == folder / "report.md"
+    assert report["files"][0] == "report.md"
+    assert sorted(path.name for path in folder.iterdir()) == sorted(report["files"])
+    assert report["markdown"].startswith("# Burner\n")
+    assert report["summary"]["threshold_crossings"][0]["column"] == "VIS"
+    with pytest.raises(ToolError, match="1 to 4 input files"):
+        call("fds_write_report", inputs=[])
+    with pytest.raises(ToolError, match="given twice"):
+        call("fds_write_report", inputs=[str(main.input_file)] * 2)
+    with pytest.raises(ToolError, match="not a device"):
+        call(
+            "fds_write_report",
+            inputs=[str(main.input_file)],
+            thresholds=[{"column": "NOPE", "value": 1}],
+        )
+
+
+def test_long_report_text_is_cut(
+    call: Call, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("fds_mcp.tools.report.MAX_RETURNED_CHARS", 100)
+    main = _report_case(tmp_path)
+    report = call("fds_write_report", inputs=[str(main.input_file)])
+    assert report["markdown"].endswith("[cut: read the whole report in the file]\n")

@@ -33,6 +33,9 @@ Typical sequence for an FDS input file (`.fds`):
    an escape route, and with `threshold` when it first drops below a tenability limit.
 7. `fds_plot_results` and `fds_plot_slice` — show the user a curve (HRR, devices,
    several runs) or a map of a plane at one time as an image, with its key numbers.
+8. `fds_write_report` — at the end of a study, a Markdown report with charts next to
+   the main case (variants and mesh sensitivity runs after it), with tenability
+   thresholds such as visibility below 10 m; show the user its points to check.
 
 Issue levels: `error` = must be fixed before running; `warning` = probably a mistake;
 `info` = worth knowing.

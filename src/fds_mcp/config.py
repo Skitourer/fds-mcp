@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 FDS_EXECUTABLE_ENV = "FDS_EXECUTABLE"
@@ -48,3 +49,11 @@ def execution_settings(workspace: Path | None) -> Settings:
         mpiexec_command=(mpiexec,) if mpiexec else (),
         max_jobs=int(max_jobs),
     )
+
+
+def package_version() -> str:
+    """Installed version of the distribution."""
+    try:
+        return version("fds-mcp-server")
+    except PackageNotFoundError:  # pragma: no cover - source tree without install
+        return "unknown"

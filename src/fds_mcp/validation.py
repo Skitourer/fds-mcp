@@ -12,7 +12,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
-from .fires import characteristic_diameter, find_fires, resolution_category
+from .fires import (
+    characteristic_diameter,
+    find_fires,
+    fire_cell_size,
+    resolution_category,
+)
 from .geometry import (
     Domain,
     build_domain,
@@ -474,8 +479,8 @@ def check_resolution(records: list[NamelistRecord], domain: Domain) -> list[Issu
                 )
             )
             continue
-        meshes = domain.meshes_containing(fire.location)
-        if not meshes:
+        cell = fire_cell_size(fire, domain)
+        if cell is None:
             issues.append(
                 Issue(
                     "warning",
@@ -486,7 +491,6 @@ def check_resolution(records: list[NamelistRecord], domain: Domain) -> list[Issu
                 )
             )
             continue
-        cell = min(mesh.max_cell_size for mesh in meshes)
         d_star = characteristic_diameter(hrr)
         ratio = d_star / cell
         level = "warning" if ratio < 4 else "info"

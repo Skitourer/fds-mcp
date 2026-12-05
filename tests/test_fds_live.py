@@ -360,6 +360,18 @@ def test_built_case_runs_and_burns_as_prescribed(
     assert coarse["state"] == "completed", coarse
     assert coarse["hrr_check"]["verdict"] == "as prescribed", coarse["hrr_check"]
     assert (tmp_path / "built_coarse_hrr.csv").exists()
+    report = _tool(
+        server,
+        "fds_write_report",
+        inputs=["built.fds", "built_coarse.fds"],
+        thresholds=[{"column": "T", "value": 30}],
+    )
+    # The small test fire is coarse on purpose (fast runs): only D*/dx is flagged.
+    notes = report["summary"]["points_to_check"]
+    assert notes and all("D*/dx" in note for note in notes), notes
+    assert [run["state"] for run in report["summary"]["runs"]] == ["completed"] * 2
+    assert {"hrr.png", "device_1.png", "slice_1.png"} <= set(report["files"])
+    assert (tmp_path / "built_report" / "report.md").exists()
 
 
 @pytest.mark.parametrize("fuel", get_args(Fuel))

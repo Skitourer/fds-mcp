@@ -8,7 +8,7 @@ sont absolus ou relatifs au
 Ordre habituel : `fds_validate_input` → `fds_summarize_input` → `fds_run_simulation` →
 `fds_get_status` jusqu'à la fin du calcul → `fds_read_results` et `fds_read_slice` ;
 `fds_compare_results` pour comparer des calculs ; `fds_plot_results` et `fds_plot_slice`
-pour les montrer en images.
+pour les montrer en images ; `fds_write_report` pour conclure une étude par un rapport.
 
 ## Fichiers d'entrée
 
@@ -53,6 +53,7 @@ Détails et réglages : [Lancer FDS](running-fds.md).
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times, point, threshold, crossing)` | Sans `slice_number` : les slices structurées (`&SLCF`) du cas, numérotées, avec grandeur, unité et plan (`y = 0.4 m`). Avec un numéro : minimum, maximum et moyenne de ce plan sur tous les maillages à chaque instant de sortie (liste bornée), extrêmes globaux avec instant et position. Avec un `point` [x, y, z] : la valeur au cours du temps au point de slice le plus proche (sans interpolation ; sur un plan, la coordonnée perpendiculaire est ignorée), avec sa distance, des statistiques et, avec `threshold`, le premier instant où il est franchi. Lit directement `CHID.smv` et `CHID_*.sf`. |
 | `fds_plot_results(inputs, columns, t_start, t_end, threshold, crossing)` | Graphique PNG de 1 à 4 colonnes (HRR ou ID de DEVC, même unité) de 1 à 4 calculs donnés par leurs fichiers `.fds`, 8 courbes au plus, avec une ligne de seuil en tirets facultative. Renvoie un résumé JSON (par courbe max, instant du max, valeur finale, premier franchissement) puis l'image, que les clients de chat affichent ([ADR 0018](adr/0018-charts-as-images.md)). |
 | `fds_plot_slice(directory, chid, slice_number, time, value_min, value_max)` | Carte PNG en couleurs d'une slice plane à l'instant de sortie le plus proche de `time` (le dernier par défaut), tous les maillages sur une même échelle, fixable par `value_min` et `value_max` (par exemple visibilité de 0 à 30 m). Renvoie un résumé (grandeur, plan, instant tracé, min, max) puis l'image. Les slices volumiques sont refusées. |
+| `fds_write_report(inputs, title, thresholds)` | Rapport d'étude Markdown avec graphiques PNG pour 1 à 4 calculs (cas principal en premier), écrit dans `CHID_report/` à côté du cas principal : par calcul nombre de mailles, taille des mailles, T_END, HRR de pic prescrit, D*/dx, état et durée de calcul ; contrôles du fichier d'entrée ; courbes du HRR et `hrr_check` ; courbes et tableaux de 8 capteurs au plus sur tous les calculs, avec premiers instants de franchissement des `thresholds` facultatifs (`column`, `value`, `crossing`) ; cartes des slices planes du cas principal au dernier instant de sortie ; points à vérifier. Renvoie le chemin, les fichiers, un résumé et le texte du rapport ([ADR 0019](adr/0019-study-report.md)). |
 
 ## Guide
 

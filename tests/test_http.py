@@ -8,9 +8,9 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from fds_mcp.config import Settings
+from fds_mcp.config import Settings, package_version
 from fds_mcp.http import BearerTokenMiddleware, build_http_app, check_token
-from fds_mcp.server import build_server, package_version
+from fds_mcp.server import build_server
 
 from .conftest import MINIMAL_CASE
 
