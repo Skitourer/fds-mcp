@@ -22,7 +22,10 @@ classifiers = [
     "Environment :: Console",
 ]
 # MCPServer from the official SDK 2.x (docs/en/adr/0008-mcp-2x-mcpserver.md).
-dependencies = ["mcp[cli]>=2.3,<3"]
+dependencies = [
+    "matplotlib>=3.10",
+    "mcp[cli]>=2.3,<3",
+]
 
 [project.urls]
 Homepage = "https://github.com/Skitourer/fds-mcp-server"

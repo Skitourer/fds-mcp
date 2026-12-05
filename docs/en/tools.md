@@ -6,7 +6,8 @@ Everything is exposed as tools (no client needs resources or prompts); names sta
 
 Usual order: `fds_validate_input` → `fds_summarize_input` → `fds_run_simulation` →
 `fds_get_status` until the run ends → `fds_read_results` and `fds_read_slice`;
-`fds_compare_results` to compare runs.
+`fds_compare_results` to compare runs; `fds_plot_results` and `fds_plot_slice` to show
+them as images.
 
 ## Input files
 
@@ -49,6 +50,8 @@ Details and settings: [Running FDS](running-fds.md).
 | `fds_read_results(directory, chid, file, column, t_start, t_end, threshold, crossing, …)` | `file` = `all`/`hrr`/`devc`: columns, units, min/max/time of max/final value, bounded preview; with `column`, one series over a time window, downsampled. With `threshold` and `crossing` (`above`/`below`): first time each column crosses the threshold, interpolated from every row (tenability checks, [ADR 0010](adr/0010-threshold-crossings-in-read-results.md)). The overview adds `hrr_check`: mean HRR obtained against the HRR the input file prescribes (HRRPUA x area, `RAMP_Q`/`TAU_Q`), verdict `as prescribed`/`below`/`above` and what to check, e.g. an under-ventilated fire ([ADR 0013](adr/0013-hrr-check.md)). |
 | `fds_compare_results(inputs, column, t_start, t_end, threshold, crossing, max_points)` | One column (HRR or a DEVC ID) of 2 to 4 runs given by their `.fds` files, reference first: the others are interpolated onto the reference times over the common time range. Per run max, time of max, final value, optional threshold crossing; per other run max and mean absolute difference and max difference relative to the reference peak; bounded aligned points. For mesh sensitivity studies and variants ([ADR 0011](adr/0011-comparing-runs.md)). |
 | `fds_read_slice(directory, chid, slice_number, t_start, t_end, max_times, point, threshold, crossing)` | Without `slice_number`: the structured slices (`&SLCF`) of the case, numbered, with quantity, unit and plane (`y = 0.4 m`). With a number: minimum, maximum and mean of that plane over every mesh at each output time (bounded), overall extremes with time and location. With a `point` [x, y, z]: the value over time at the nearest slice point (no interpolation; on a plane, the coordinate across it is ignored), with its distance, statistics and, with `threshold`, the first time it is crossed. Reads `CHID.smv` and `CHID_*.sf` directly. |
+| `fds_plot_results(inputs, columns, t_start, t_end, threshold, crossing)` | PNG chart of 1 to 4 columns (HRR or DEVC IDs, same unit) of 1 to 4 runs given by their `.fds` files, at most 8 curves, with an optional dashed threshold line. Returns a JSON summary (per curve max, time of max, final value, first crossing) then the image, which chat clients show ([ADR 0018](adr/0018-charts-as-images.md)). |
+| `fds_plot_slice(directory, chid, slice_number, time, value_min, value_max)` | PNG colour map of a plane slice at the output time nearest to `time` (the last one by default), every mesh on one colour scale, optionally fixed by `value_min` and `value_max` (e.g. visibility 0 to 30 m). Returns a summary (quantity, plane, time drawn, min, max) then the image. Volume slices are refused. |
 
 ## Guide
 

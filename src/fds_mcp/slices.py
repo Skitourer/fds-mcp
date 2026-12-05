@@ -634,3 +634,93 @@ def _point_statistics(rows: list[tuple[float, float]]) -> dict[str, object] | No
         "time_of_max": time_of_max,
         "final": valid[-1][1],
     }
+
+
+@dataclass(frozen=True)
+class PlaneGrid:
+    """Values of one mesh of a plane slice: ``values[row][column]``.
+
+    Columns follow the first in-plane axis, rows the second (x then y, x then z, or
+    y then z).
+    """
+
+    columns: list[float]
+    rows: list[float]
+    values: list[list[float]]
+
+
+@dataclass(frozen=True)
+class Plane:
+    """A plane slice at one output time, over every mesh it crosses."""
+
+    series: SliceSeries
+    axes: tuple[str, str]
+    time: float
+    grids: list[PlaneGrid]
+
+
+def read_plane(
+    directory: str | Path, chid: str, number: int, time: float | None = None
+) -> Plane:
+    """Values of a plane slice at the output time nearest to ``time`` (last if None)."""
+    folder, index, all_series = load_index(directory, chid)
+    series = _numbered(all_series, number)
+    collapsed = _collapsed_axes(series)
+    if len(collapsed) != 1:
+        raise SliceError(
+            f"slice {number} is a volume (3D) slice: only planes can be drawn. Give "
+            "a plane slice; fds_read_slice lists them with their location."
+        )
+    in_plane = [axis for axis in range(3) if axis != collapsed[0]]
+    readers = [
+        read_frames(_local_file(folder, entry), entry.bounds) for entry in series.files
+    ]
+    chosen: tuple[tuple[float, array[float]], ...] | None = None
+    for frames in zip(*readers, strict=False):
+        if (
+            chosen is None
+            or time is None
+            or abs(frames[0][0] - time) < abs(chosen[0][0] - time)
+        ):
+            chosen = frames
+    if chosen is None:
+        raise SliceError(
+            f"slice {number} has no output time yet: wait for the run to write one."
+        )
+    grids = [
+        _plane_grid(entry, index, values, in_plane)
+        for entry, (_, values) in zip(series.files, chosen, strict=True)
+    ]
+    return Plane(
+        series=series,
+        axes=(AXES[in_plane[0]], AXES[in_plane[1]]),
+        time=round(chosen[0][0], 6),
+        grids=grids,
+    )
+
+
+def _plane_grid(
+    entry: SliceFile, index: SmvIndex, values: array[float], in_plane: list[int]
+) -> PlaneGrid:
+    first, second = in_plane
+    collapsed = 3 - first - second
+    columns = _axis_points(entry, index, first)
+    rows = _axis_points(entry, index, second)
+    fixed = entry.bounds[2 * collapsed]
+    grid: list[list[float]] = []
+    for row_position, _ in rows:
+        line: list[float] = []
+        for column_position, _ in columns:
+            ijk = [0, 0, 0]
+            ijk[first], ijk[second], ijk[collapsed] = (
+                column_position,
+                row_position,
+                fixed,
+            )
+            line.append(values[_frame_position(entry, ijk)])
+        grid.append(line)
+    return PlaneGrid(
+        columns=[coordinate for _, coordinate in columns],
+        rows=[coordinate for _, coordinate in rows],
+        values=grid,
+    )

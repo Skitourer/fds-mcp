@@ -306,6 +306,8 @@ src/fds_mcp/
   hrrcheck.py    obtained HRR against the prescribed HRR (hrr_check)
   comparison.py  one column of several runs aligned (fds_compare_results)
   slices.py      CHID.smv index and .sf slice reader (fds_read_slice)
+  plots.py       PNG charts: curves over time, plane slice maps (fds_plot_results,
+                 fds_plot_slice)
   outfile.py     CHID.out parser (for fds_get_status)
   steps.py       speed and remaining time from CHID_steps.csv (fds_get_status)
   runner.py      launch checks (pure) and JobManager (FDS processes, queue, CHID.log,

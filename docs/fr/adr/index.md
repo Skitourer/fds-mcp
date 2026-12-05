@@ -19,3 +19,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0015 – Les outils écrivent les fichiers d'entrée](0015-tools-write-input-files.md)
 - [ADR 0016 – Constructeur de cas de feu de local](0016-case-builder.md)
 - [ADR 0017 – Variantes d'un cas](0017-case-variants.md)
+- [ADR 0018 – Graphiques renvoyés sous forme d'images](0018-charts-as-images.md)
