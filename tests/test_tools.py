@@ -97,6 +97,7 @@ def test_enum_parameters_in_schemas(server: MCPServer) -> None:
     builder_schema = json.dumps(tools["fds_build_case"].input_schema)
     assert '"steady", "slow", "medium", "fast", "ultrafast"' in builder_schema
     assert '"x_min", "x_max", "y_min", "y_max"' in builder_schema
+    assert '"car_ice", "car_bev"' in builder_schema
 
 
 def test_server_instructions_are_client_neutral(server: MCPServer) -> None:

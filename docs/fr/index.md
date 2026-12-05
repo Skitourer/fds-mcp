@@ -33,6 +33,7 @@ résume-le et dis-moi si le maillage résout correctement le feu. »*
 - [Installer et configurer](install.md) le serveur dans votre client MCP.
 - [Outils](tools.md) : ce que fait et renvoie chaque outil.
 - [Lancer FDS](running-fds.md) depuis le serveur.
+- [Feux de véhicules](vehicle-fires.md) : voitures thermiques et électriques, HF.
 - [Transport HTTP et sécurité](http.md) pour un usage distant ou partagé.
 - [Architecture](architecture.md), [Contribuer](contributing.md) et
   [Décisions](adr/index.md) pour les développeurs.

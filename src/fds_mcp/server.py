@@ -26,9 +26,10 @@ INSTRUCTIONS = (
     "fds_run_simulation with target 'remote' runs on the compute server set up "
     "on this server (Slurm or SSH); status, stop and results work the same. "
     "fds_get_guide gives modelling help (topics: workflow, mesh_resolution, "
-    "best_practices, common_errors, outputs). Clients without file access use "
-    "fds_list_files, fds_read_input, fds_write_input and fds_edit_input to create and "
-    "change input files; fds_build_case writes a room fire case from a description "
+    "best_practices, common_errors, outputs, vehicle_fires). Clients without file "
+    "access use fds_list_files, fds_read_input, fds_write_input and fds_edit_input to "
+    "create and change input files; fds_build_case writes a room fire case from a "
+    "description (a burner, burning cars of combustion or electric kind, or both) "
     "and fds_create_variant derives a variant (changed parameters, finer mesh). "
     "Relative paths are resolved against the server workspace."
 )

@@ -30,6 +30,7 @@ whether the mesh resolves the fire."*
 - [Install and configure](install.md) the server in your MCP client.
 - [Tools](tools.md): what each tool does and returns.
 - [Running FDS](running-fds.md) from the server.
+- [Vehicle fires](vehicle-fires.md): combustion and electric cars, HF.
 - [HTTP transport and security](http.md) for remote or shared use.
 - [Architecture](architecture.md), [Contributing](contributing.md) and
   [Decisions](adr/index.md) for developers.

@@ -8,6 +8,8 @@ skipped. Each case simulates about one second on a 1000-cell mesh.
 from __future__ import annotations
 
 import asyncio
+import csv
+import itertools
 import os
 import shutil
 import subprocess
@@ -20,7 +22,7 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
-from fds_mcp.casebuilder import Fire, Fuel, RoomCase, build_room_case
+from fds_mcp.casebuilder import Fire, Fuel, RoomCase, Vehicle, build_room_case
 from fds_mcp.config import Settings
 from fds_mcp.outfile import parse_out_file
 from fds_mcp.results import read_results
@@ -372,6 +374,44 @@ def test_built_case_runs_and_burns_as_prescribed(
     assert [run["state"] for run in report["summary"]["runs"]] == ["completed"] * 2
     assert {"hrr.png", "device_1.png", "slice_1.png"} <= set(report["files"])
     assert (tmp_path / "built_report" / "report.md").exists()
+
+
+def test_electric_car_releases_the_prescribed_heat_and_hf(
+    fds_executable: str, tmp_path: Path
+) -> None:
+    """HRR and HF follow the car fire curve; the HF surface keeps FDS stable."""
+    case = RoomCase(
+        chid="ev",
+        title="Electric car",
+        room=(8.0, 4.0, 3.0),
+        cell_size=0.5,
+        fire=None,
+        fuel="PROPANE",
+        soot_yield=0.1,
+        co_yield=0.05,
+        t_end=180.0,
+        vehicles=[Vehicle("car_bev", 4.0, 2.0, battery_kwh=50.0)],
+    )
+    path = tmp_path / "ev.fds"
+    path.write_text(build_room_case(case).text, encoding="utf-8")
+    result = _run(fds_executable, path)
+    assert "completed successfully" in result.stdout + result.stderr, result.stderr
+    rows = list(csv.reader((tmp_path / "ev_hrr.csv").open(encoding="utf-8")))
+    header = [name.strip() for name in rows[1]]
+    data = [[float(value) for value in row] for row in rows[2:]]
+
+    def released(column: str) -> float:
+        index, time = header.index(column), header.index("Time")
+        return sum(
+            (after[time] - before[time]) * (before[index] + after[index]) / 2
+            for before, after in itertools.pairwise(data)
+        )
+
+    # Curve integral over the first 180 s: 180 x 0.1625 / 2 = 14.625 s.
+    assert released("HRR") == pytest.approx(8000 * 14.625, rel=0.05)
+    assert released("MLR_HYDROGEN FLUORIDE") == pytest.approx(
+        1.0 * 14.625 / 1190.4, rel=0.05
+    )
 
 
 @pytest.mark.parametrize("fuel", get_args(Fuel))

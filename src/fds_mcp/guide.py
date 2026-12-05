@@ -8,7 +8,12 @@ from typing import Literal, get_args
 from .fires import RESOLUTION_THRESHOLDS, characteristic_diameter
 
 GuideTopic = Literal[
-    "workflow", "mesh_resolution", "best_practices", "common_errors", "outputs"
+    "workflow",
+    "mesh_resolution",
+    "best_practices",
+    "common_errors",
+    "outputs",
+    "vehicle_fires",
 ]
 GUIDE_TOPICS: tuple[str, ...] = get_args(GuideTopic)
 

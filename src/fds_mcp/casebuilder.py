@@ -5,7 +5,8 @@ meshes aligned on the room with cell counts made of the factors 2, 3 and 5 (the 
 pressure solver is fastest for such counts, FDS User Guide, "Mesh Resolution"), a
 square burner snapped to the grid so its area, hence its HRR, is exact, and a t²
 growth given by its standard coefficient. Engineering choices with no safe default
-(fuel yields) are required fields.
+(fuel yields) are required fields. Vehicles are blocks burning with the reference
+car fire curve of :mod:`fds_mcp.vehicles`; electric ones also release HF.
 """
 
 from __future__ import annotations
@@ -14,7 +15,9 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from . import vehicles as vehicle_data
 from .inputedit import format_value
+from .vehicles import VehicleKind
 
 Wall = Literal["x_min", "x_max", "y_min", "y_max"]
 Axis = Literal["x", "y", "z"]
@@ -37,7 +40,16 @@ Fuel = Literal[
 DEFINED_FUELS: dict[str, tuple[str, float]] = {
     "POLYURETHANE": ("C6.3H7.1N1.0O2.1", 22700.0),
 }
-Quantity = Literal["TEMPERATURE", "VISIBILITY", "EXTINCTION COEFFICIENT", "VELOCITY"]
+Quantity = Literal[
+    "TEMPERATURE",
+    "VISIBILITY",
+    "EXTINCTION COEFFICIENT",
+    "VELOCITY",
+    "HYDROGEN FLUORIDE",
+]
+# Builder quantities written as a species volume fraction (mol/mol).
+SPECIES_QUANTITIES: dict[str, str] = {"HYDROGEN FLUORIDE": vehicle_data.HF_SPECIES}
+Orientation = Literal["x", "y"]
 
 # t² fire growth coefficients in kW/s² (time to reach 1055 kW: 600, 300, 150, 75 s),
 # NFPA 92 and SFPE Handbook.
@@ -80,6 +92,32 @@ class Fire:
 
 
 @dataclass(frozen=True)
+class Vehicle:
+    """Passenger car on the floor, centred on (x, y), long side along ``orientation``."""
+
+    kind: VehicleKind
+    x: float
+    y: float
+    orientation: Orientation = "x"
+    peak_hrr_kw: float = vehicle_data.REFERENCE_PEAK_KW
+    ignition_time_s: float = 0.0
+    battery_kwh: float | None = None
+    hf_mg_per_wh: float = vehicle_data.DEFAULT_HF_MG_PER_WH
+
+
+@dataclass(frozen=True)
+class PlacedVehicle:
+    """A vehicle as written: block snapped to the grid, burner and HF source."""
+
+    id: str
+    vehicle: Vehicle
+    box: tuple[float, float, float, float, float, float]
+    hrrpua: float
+    hf_kg: float | None
+    hf_mass_flux: float | None
+
+
+@dataclass(frozen=True)
 class Device:
     """Point measurement."""
 
@@ -107,7 +145,7 @@ class RoomCase:
     title: str
     room: tuple[float, float, float]
     cell_size: float
-    fire: Fire
+    fire: Fire | None
     fuel: Fuel
     soot_yield: float
     co_yield: float
@@ -117,6 +155,7 @@ class RoomCase:
     openings: list[Opening] = field(default_factory=lambda: [])
     devices: list[Device] = field(default_factory=lambda: [])
     slices: list[Slice] = field(default_factory=lambda: [])
+    vehicles: list[Vehicle] = field(default_factory=lambda: [])
 
 
 @dataclass(frozen=True)
@@ -126,10 +165,11 @@ class BuiltCase:
     text: str
     cells: tuple[int, int, int]
     cell_sizes: tuple[float, float, float]
-    burner: tuple[float, float, float, float]
-    hrrpua: float
+    burner: tuple[float, float, float, float] | None
+    hrrpua: float | None
     growth_time_s: float | None
     notes: list[str]
+    vehicles: list[PlacedVehicle] = field(default_factory=lambda: [])
 
 
 def smooth_count(target: float) -> int:
@@ -165,12 +205,20 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         )
     sizes = (length / cells[0], width / cells[1], height / cells[2])
     notes: list[str] = []
-    burner = _burner(case, sizes, notes)
+    burner_lines: list[str] = []
+    burner = hrrpua = growth_time = None
+    if case.fire is not None:
+        burner = _burner(case.fire, case.room, sizes, notes)
+        area = (burner[1] - burner[0]) * (burner[3] - burner[2])
+        hrrpua = case.fire.hrr_kw / area
+        coefficient = GROWTH_COEFFICIENTS[case.fire.growth]
+        growth_time = math.sqrt(case.fire.hrr_kw / coefficient) if coefficient else None
+        burner_lines = [
+            _burner_surface(hrrpua, growth_time),
+            f"&VENT XB={_box(*burner, 0.0, 0.0)}, SURF_ID='BURNER' /",
+        ]
     openings = [_snapped_opening(item, sizes, notes) for item in case.openings]
-    area = (burner[1] - burner[0]) * (burner[3] - burner[2])
-    hrrpua = case.fire.hrr_kw / area
-    coefficient = GROWTH_COEFFICIENTS[case.fire.growth]
-    growth_time = math.sqrt(case.fire.hrr_kw / coefficient) if coefficient else None
+    placed = _place_vehicles(case, sizes, burner, notes)
     lines = [
         f"&HEAD CHID={format_value(case.chid)}, TITLE={format_value(case.title)} /",
         *_meshes(case, per_mesh, cells),
@@ -178,8 +226,9 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         f"&MISC TMPA={_number(case.ambient_temperature)} /",
         "",
         *_reaction(case),
-        _burner_surface(hrrpua, growth_time),
-        f"&VENT XB={_box(*burner, 0.0, 0.0)}, SURF_ID='BURNER' /",
+        *_species(case, placed),
+        *burner_lines,
+        *(line for vehicle in placed for line in _vehicle_lines(vehicle)),
         *(_opening(opening, case.room) for opening in openings),
         "",
         *(_device(device) for device in case.devices),
@@ -188,17 +237,28 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         "&TAIL /",
     ]
     return BuiltCase(
-        "\n".join(lines) + "\n", cells, sizes, burner, hrrpua, growth_time, notes
+        "\n".join(lines) + "\n",
+        cells,
+        sizes,
+        burner,
+        hrrpua,
+        growth_time,
+        notes,
+        placed,
     )
 
 
 def _check(case: RoomCase) -> None:
     length, width, _ = case.room
-    numbers = [*case.room, case.cell_size, case.t_end, case.fire.hrr_kw]
+    numbers = [*case.room, case.cell_size, case.t_end]
+    if case.fire is not None:
+        numbers.append(case.fire.hrr_kw)
     if not all(math.isfinite(value) and value > 0 for value in numbers):
         raise CaseError(
             "room dimensions, cell_size, t_end and the fire HRR must be positive."
         )
+    if case.fire is None and not case.vehicles:
+        raise CaseError("give a fire, vehicles, or both.")
     if case.cell_size > min(case.room):
         raise CaseError("cell_size is larger than the room: reduce it.")
     if not 1 <= case.meshes <= MAX_MESHES:
@@ -206,11 +266,18 @@ def _check(case: RoomCase) -> None:
     for name, value in (("soot_yield", case.soot_yield), ("co_yield", case.co_yield)):
         if not 0 <= value <= 1:
             raise CaseError(f"{name} must be between 0 and 1 (kg per kg of fuel).")
-    if max(len(case.openings), len(case.devices), len(case.slices)) > MAX_ITEMS:
-        raise CaseError(f"at most {MAX_ITEMS} openings, devices and slices each.")
+    items = (case.openings, case.devices, case.slices, case.vehicles)
+    if max(len(item) for item in items) > MAX_ITEMS:
+        raise CaseError(
+            f"at most {MAX_ITEMS} openings, devices, slices and vehicles each."
+        )
     fire = case.fire
-    if not (0 < fire.x < length and 0 < fire.y < width and fire.side > 0):
+    if fire is not None and not (
+        0 < fire.x < length and 0 < fire.y < width and fire.side > 0
+    ):
         raise CaseError("the fire centre must be inside the room, with side > 0.")
+    for number, vehicle in enumerate(case.vehicles, 1):
+        _check_vehicle(number, vehicle)
     for opening in case.openings:
         _check_opening(opening, case.room)
     for device in case.devices:
@@ -224,6 +291,32 @@ def _check(case: RoomCase) -> None:
             raise CaseError(
                 f"slice {item.axis} = {item.position} m is outside the room."
             )
+
+
+def _check_vehicle(number: int, vehicle: Vehicle) -> None:
+    name = f"vehicle {number}"
+    if not (math.isfinite(vehicle.peak_hrr_kw) and 0 < vehicle.peak_hrr_kw <= 100_000):
+        raise CaseError(f"{name}: peak_hrr_kw must be between 0 and 100000 kW.")
+    if not (math.isfinite(vehicle.ignition_time_s) and vehicle.ignition_time_s >= 0):
+        raise CaseError(f"{name}: ignition_time_s must be 0 or more.")
+    if vehicle.kind == "car_ice":
+        if vehicle.battery_kwh is not None:
+            raise CaseError(
+                f"{name}: battery_kwh is for kind car_bev; remove it or change kind."
+            )
+        return
+    battery = vehicle.battery_kwh
+    if battery is None or not 0 < battery <= vehicle_data.MAX_BATTERY_KWH:
+        raise CaseError(
+            f"{name}: car_bev needs battery_kwh, the nominal battery energy, "
+            f"between 0 and {vehicle_data.MAX_BATTERY_KWH:g} kWh."
+        )
+    if not 0 < vehicle.hf_mg_per_wh <= vehicle_data.MAX_HF_MG_PER_WH:
+        raise CaseError(
+            f"{name}: hf_mg_per_wh must be between 0 and "
+            f"{vehicle_data.MAX_HF_MG_PER_WH:g} (Larsson et al. 2017 measured 20 to "
+            "200 mg of HF per Wh)."
+        )
 
 
 def _check_opening(opening: Opening, room: tuple[float, float, float]) -> None:
@@ -255,14 +348,16 @@ def _meshes(case: RoomCase, per_mesh: int, cells: tuple[int, int, int]) -> list[
 
 
 def _burner(
-    case: RoomCase, sizes: tuple[float, float, float], notes: list[str]
+    fire: Fire,
+    room: tuple[float, float, float],
+    sizes: tuple[float, float, float],
+    notes: list[str],
 ) -> tuple[float, float, float, float]:
     """Burner edges on grid lines, so FDS needs no area adjustment."""
-    fire = case.fire
     edges: list[float] = []
     for centre, size, extent in (
-        (fire.x, sizes[0], case.room[0]),
-        (fire.y, sizes[1], case.room[1]),
+        (fire.x, sizes[0], room[0]),
+        (fire.y, sizes[1], room[1]),
     ):
         count = max(1, round(fire.side / size))
         low = math.floor((centre - count * size / 2) / size + 0.5) * size
@@ -281,6 +376,114 @@ def _burner(
             f"HRRPUA set so the HRR stays {_number(fire.hrr_kw)} kW."
         )
     return edges[0], edges[1], edges[2], edges[3]
+
+
+def _place_vehicles(
+    case: RoomCase,
+    sizes: tuple[float, float, float],
+    burner: tuple[float, float, float, float] | None,
+    notes: list[str],
+) -> list[PlacedVehicle]:
+    """Vehicle blocks on grid lines, inside the room and apart from each other."""
+    taken: list[tuple[str, tuple[float, float, float, float]]] = []
+    if burner is not None:
+        taken.append(("the fire", burner))
+    placed: list[PlacedVehicle] = []
+    for number, vehicle in enumerate(case.vehicles, 1):
+        name = f"vehicle {number}"
+        box = _vehicle_box(vehicle, sizes)
+        footprint = box[:4]
+        if not (
+            footprint[0] >= 0
+            and footprint[2] >= 0
+            and footprint[1] <= case.room[0]
+            and footprint[3] <= case.room[1]
+            and box[5] < case.room[2]
+        ):
+            raise CaseError(
+                f"{name} ({_number(vehicle_data.CAR_LENGTH_M)} x "
+                f"{_number(vehicle_data.CAR_WIDTH_M)} m, "
+                f"{_number(vehicle_data.CAR_HEIGHT_M)} m high) does not fit in the "
+                "room at that position: move its centre or enlarge the room."
+            )
+        for other, other_box in taken:
+            if _overlap(footprint, other_box):
+                raise CaseError(f"{name} overlaps {other}: move it.")
+        taken.append((name, footprint))
+        placed.append(_placed_vehicle(number, vehicle, box, case, notes))
+    return placed
+
+
+def _vehicle_box(
+    vehicle: Vehicle, sizes: tuple[float, float, float]
+) -> tuple[float, float, float, float, float, float]:
+    along_x = vehicle.orientation == "x"
+    half_x = (vehicle_data.CAR_LENGTH_M if along_x else vehicle_data.CAR_WIDTH_M) / 2
+    half_y = (vehicle_data.CAR_WIDTH_M if along_x else vehicle_data.CAR_LENGTH_M) / 2
+    low_x, high_x = _snap_span(vehicle.x - half_x, vehicle.x + half_x, sizes[0])
+    low_y, high_y = _snap_span(vehicle.y - half_y, vehicle.y + half_y, sizes[1])
+    _, top = _snap_span(0.0, vehicle_data.CAR_HEIGHT_M, sizes[2])
+    return low_x, high_x, low_y, high_y, 0.0, top
+
+
+def _overlap(
+    first: tuple[float, ...], second: tuple[float, float, float, float]
+) -> bool:
+    return (
+        first[0] < second[1] - 1e-9
+        and second[0] < first[1] - 1e-9
+        and first[2] < second[3] - 1e-9
+        and second[2] < first[3] - 1e-9
+    )
+
+
+def _placed_vehicle(
+    number: int,
+    vehicle: Vehicle,
+    box: tuple[float, float, float, float, float, float],
+    case: RoomCase,
+    notes: list[str],
+) -> PlacedVehicle:
+    name = f"vehicle {number}"
+    length_x, length_y, height = box[1] - box[0], box[3] - box[2], box[5] - box[4]
+    nominal = (
+        (vehicle_data.CAR_LENGTH_M, vehicle_data.CAR_WIDTH_M)
+        if vehicle.orientation == "x"
+        else (vehicle_data.CAR_WIDTH_M, vehicle_data.CAR_LENGTH_M)
+    )
+    if any(
+        abs(new - old) > 1e-6
+        for new, old in zip(
+            (length_x, length_y, height),
+            (*nominal, vehicle_data.CAR_HEIGHT_M),
+            strict=False,
+        )
+    ):
+        notes.append(
+            f"{name} snapped to the grid: {_number(length_x)} x {_number(length_y)} "
+            f"x {_number(height)} m; HRRPUA set so the peak stays "
+            f"{_number(vehicle.peak_hrr_kw)} kW."
+        )
+    end = vehicle.ignition_time_s + vehicle_data.curve_duration_s()
+    if case.t_end < end:
+        notes.append(
+            f"{name}: t_end {_number(case.t_end)} s stops before the end of its fire "
+            f"curve at {_number(end)} s (ignition + "
+            f"{_number(vehicle_data.curve_duration_s())} s): heat and HF are partial."
+        )
+    hf_kg = hf_flux = None
+    if vehicle.kind == "car_bev" and vehicle.battery_kwh is not None:
+        hf_kg = vehicle_data.hf_mass_kg(vehicle.battery_kwh, vehicle.hf_mg_per_wh)
+        side_area = 2 * (length_x + length_y) * height
+        hf_flux = hf_kg / (side_area * vehicle_data.curve_integral_s())
+    return PlacedVehicle(
+        f"VEHICLE_{number}",
+        vehicle,
+        box,
+        vehicle.peak_hrr_kw / (length_x * length_y),
+        hf_kg,
+        hf_flux,
+    )
 
 
 def _snapped_opening(
@@ -327,6 +530,47 @@ def _reaction(case: RoomCase) -> list[str]:
     ]
 
 
+def _species(case: RoomCase, placed: list[PlacedVehicle]) -> list[str]:
+    """Tracked species needed by electric vehicles or species outputs."""
+    wanted = {item.hf_kg is not None for item in placed} | {
+        item.quantity in SPECIES_QUANTITIES for item in (*case.devices, *case.slices)
+    }
+    if True not in wanted:
+        return []
+    return [f"&SPEC ID={format_value(vehicle_data.HF_SPECIES)} /"]
+
+
+def _vehicle_lines(vehicle: PlacedVehicle) -> list[str]:
+    """Burner on the top face; HF from the sides, following the same curve.
+
+    FDS 6.11.2 runs unstable when one surface has both HRRPUA and a species
+    MASS_FLUX, so HF comes from the side faces (checked with FDS).
+    """
+    name = format_value(vehicle.id)
+    lines = [
+        f"&SURF ID={name}, HRRPUA={_number(vehicle.hrrpua)}, RAMP_Q={name}, "
+        "COLOR='RED' /"
+    ]
+    sides = "'INERT'"
+    if vehicle.hf_mass_flux is not None:
+        hf_name = format_value(vehicle.id + "_HF")
+        lines.append(
+            f"&SURF ID={hf_name}, SPEC_ID(1)={format_value(vehicle_data.HF_SPECIES)}, "
+            f"MASS_FLUX(1)={vehicle.hf_mass_flux:.4E}, RAMP_MF(1)={name}, "
+            "COLOR='ORANGE' /"
+        )
+        sides = hf_name
+    start = vehicle.vehicle.ignition_time_s
+    lines += [
+        f"&RAMP ID={name}, T={_number(start + time)}, F={_number(fraction)} /"
+        for time, fraction in vehicle_data.REFERENCE_CURVE
+    ]
+    lines.append(
+        f"&OBST ID={name}, XB={_box(*vehicle.box)}, SURF_IDS={name},{sides},'INERT' /"
+    )
+    return lines
+
+
 def _burner_surface(hrrpua: float, growth_time: float | None) -> str:
     ramp = f", TAU_Q={_number(-growth_time)}" if growth_time else ""
     return f"&SURF ID='BURNER', HRRPUA={_number(hrrpua)}{ramp}, COLOR='RED' /"
@@ -348,7 +592,7 @@ def _opening(opening: Opening, room: tuple[float, float, float]) -> str:
 
 def _device(device: Device) -> str:
     return (
-        f"&DEVC ID={format_value(device.id)}, QUANTITY={format_value(device.quantity)}, "
+        f"&DEVC ID={format_value(device.id)}, {_quantity(device.quantity)}, "
         f"XYZ={_number(device.x)},{_number(device.y)},{_number(device.z)} /"
     )
 
@@ -356,8 +600,15 @@ def _device(device: Device) -> str:
 def _slice(item: Slice) -> str:
     return (
         f"&SLCF PB{item.axis.upper()}={_number(item.position)}, "
-        f"QUANTITY={format_value(item.quantity)} /"
+        f"{_quantity(item.quantity)} /"
     )
+
+
+def _quantity(quantity: Quantity) -> str:
+    species = SPECIES_QUANTITIES.get(quantity)
+    if species is None:
+        return f"QUANTITY={format_value(quantity)}"
+    return f"QUANTITY='VOLUME FRACTION', SPEC_ID={format_value(species)}"
 
 
 def _box(*values: float) -> str:
