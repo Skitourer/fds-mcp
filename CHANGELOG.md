@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.20.0...v0.21.0) (2026-12-05)
+
+
+### Features
+
+* open-air domains and wind in fds_build_case ([#97](https://github.com/Skitourer/fds-mcp-server/issues/97)) ([6426145](https://github.com/Skitourer/fds-mcp-server/commit/64261453e0aefd117bb04940784710f0523dcf7a)), closes [#87](https://github.com/Skitourer/fds-mcp-server/issues/87)
+
 ## [0.20.0](https://github.com/Skitourer/fds-mcp-server/compare/v0.19.0...v0.20.0) (2026-12-05)
 
 
