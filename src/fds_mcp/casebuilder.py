@@ -6,7 +6,9 @@ pressure solver is fastest for such counts, FDS User Guide, "Mesh Resolution"), 
 square burner snapped to the grid so its area, hence its HRR, is exact, and a t²
 growth given by its standard coefficient. Engineering choices with no safe default
 (fuel yields) are required fields. Vehicles are blocks burning with the reference
-car fire curve of :mod:`fds_mcp.vehicles` and release HF (body and battery).
+car fire curve of :mod:`fds_mcp.vehicles` and release HF (body and battery). An
+outdoor case (:mod:`fds_mcp.outdoor`) is open on every side but the ground, with an
+optional wind and a check of the room left around the fires.
 """
 
 from __future__ import annotations
@@ -15,8 +17,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from . import outdoor as outdoor_data
 from . import vehicles as vehicle_data
 from .inputedit import format_value
+from .outdoor import DomainMargins, FireSource, OutdoorError, Wind
 from .vehicles import VehicleKind
 
 Wall = Literal["x_min", "x_max", "y_min", "y_max"]
@@ -157,6 +161,9 @@ class RoomCase:
     devices: list[Device] = field(default_factory=lambda: [])
     slices: list[Slice] = field(default_factory=lambda: [])
     vehicles: list[Vehicle] = field(default_factory=lambda: [])
+    outdoor: bool = False
+    wind: Wind | None = None
+    margins: DomainMargins = field(default_factory=DomainMargins)
 
 
 @dataclass(frozen=True)
@@ -171,6 +178,7 @@ class BuiltCase:
     growth_time_s: float | None
     notes: list[str]
     vehicles: list[PlacedVehicle] = field(default_factory=lambda: [])
+    domain_check: dict[str, object] | None = None
 
 
 def smooth_count(target: float) -> int:
@@ -220,17 +228,24 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         ]
     openings = [_snapped_opening(item, sizes, notes) for item in case.openings]
     placed = _place_vehicles(case, sizes, burner, notes)
+    domain_check = None
+    if case.outdoor:
+        domain_check = _domain_check(case, burner, placed)
+        if not domain_check["large_enough"]:
+            notes.append(str(domain_check["message"]))
     lines = [
         f"&HEAD CHID={format_value(case.chid)}, TITLE={format_value(case.title)} /",
         *_meshes(case, per_mesh, cells),
         f"&TIME T_END={_number(case.t_end)} /",
         f"&MISC TMPA={_number(case.ambient_temperature)} /",
+        *([outdoor_data.wind_line(case.wind)] if case.wind else []),
         "",
         *_reaction(case),
         *_species(case, placed),
         *burner_lines,
         *(line for vehicle in placed for line in _vehicle_lines(vehicle)),
         *(_opening(opening, case.room) for opening in openings),
+        *(outdoor_data.boundary_lines() if case.outdoor else []),
         "",
         *(_device(device) for device in case.devices),
         *(_slice(item) for item in case.slices),
@@ -246,7 +261,21 @@ def build_room_case(case: RoomCase) -> BuiltCase:
         growth_time,
         notes,
         placed,
+        domain_check,
     )
+
+
+def _domain_check(
+    case: RoomCase,
+    burner: tuple[float, float, float, float] | None,
+    placed: list[PlacedVehicle],
+) -> dict[str, object]:
+    sources = [
+        FireSource(item.id, item.box[:4], item.vehicle.peak_hrr_kw) for item in placed
+    ]
+    if burner is not None and case.fire is not None:
+        sources.insert(0, FireSource("BURNER", burner, case.fire.hrr_kw))
+    return outdoor_data.check_domain(case.room, sources, case.wind, case.margins)
 
 
 def _check(case: RoomCase) -> None:
@@ -260,6 +289,7 @@ def _check(case: RoomCase) -> None:
         )
     if case.fire is None and not case.vehicles:
         raise CaseError("give a fire, vehicles, or both.")
+    _check_outdoor(case)
     if case.cell_size > min(case.room):
         raise CaseError("cell_size is larger than the room: reduce it.")
     if not 1 <= case.meshes <= MAX_MESHES:
@@ -292,6 +322,23 @@ def _check(case: RoomCase) -> None:
             raise CaseError(
                 f"slice {item.axis} = {item.position} m is outside the room."
             )
+
+
+def _check_outdoor(case: RoomCase) -> None:
+    if case.wind is not None and not case.outdoor:
+        raise CaseError(
+            "wind needs outdoor true: FDS blows it in through open boundaries."
+        )
+    if case.outdoor and case.openings:
+        raise CaseError(
+            "an outdoor domain is open on every side but the ground: remove openings."
+        )
+    try:
+        if case.wind is not None:
+            outdoor_data.check_wind(case.wind)
+        outdoor_data.check_margins(case.margins)
+    except OutdoorError as error:
+        raise CaseError(str(error)) from error
 
 
 def _check_vehicle(number: int, vehicle: Vehicle) -> None:

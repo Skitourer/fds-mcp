@@ -341,3 +341,28 @@ def test_create_variant(call: Call, workspace: Path) -> None:
             changes=[{"group": "OBST", "parameter": "COLOR", "value": "RED"}],
         )
     assert not (workspace / "study" / "room_c.fds").exists()
+
+
+def test_build_outdoor_case_with_wind(call: Call, workspace: Path) -> None:
+    report = call(
+        "fds_build_case",
+        path="study/yard.fds",
+        title="Car in the open",
+        room=[12, 10, 6],
+        cell_size=0.5,
+        fuel="PROPANE",
+        soot_yield=0.024,
+        co_yield=0.005,
+        t_end=60,
+        vehicles=[{"kind": "car_ice", "x": 4, "y": 5}],
+        outdoor=True,
+        wind={"speed_m_s": 4, "direction_deg": 270, "profile": "atmospheric"},
+        domain_margins={"downwind": 4},
+    )
+    assert report["validation"]["valid"]
+    check = report["domain_check"]
+    assert check["margins"]["downwind"] == 4
+    assert check["large_enough"] is False
+    assert report["assumptions"]
+    text = (workspace / "study" / "yard.fds").read_text(encoding="utf-8")
+    assert "&WIND SPEED=4, DIRECTION=270, L=100000, Z_0=0.03, Z_REF=10 /" in text

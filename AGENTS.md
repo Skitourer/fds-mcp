@@ -319,6 +319,7 @@ src/fds_mcp/
   inputedit.py   set/remove one parameter of an input file (restart, fds_edit_input)
   files.py       list a folder, read and write .fds files (clients without files)
   casebuilder.py room fire input file from a structured description (fds_build_case)
+  outdoor.py     open-air domain, &WIND, domain size check (fds_build_case, ADR 0023)
   vehicles.py    vehicle design fire curve and battery HF, cited sources (ADR 0021)
   variants.py    variant of an input file: CHID, changes, mesh refinement
                  (fds_create_variant)

@@ -21,6 +21,8 @@ from ..casebuilder import (
 )
 from ..files import FilesError, write_input
 from ..inputedit import InputEditError
+from ..outdoor import ASSUMPTIONS as OUTDOOR_ASSUMPTIONS
+from ..outdoor import DomainMargins, Wind
 from ..runner import JobManager
 from ..vehicles import curve_duration_s, total_energy_mj
 from .common import tool
@@ -50,9 +52,12 @@ def register_builder_tools(
         slices: list[Slice] | None = None,
         meshes: int = 1,
         ambient_temperature: float = 20.0,
+        outdoor: bool = False,
+        wind: Wind | None = None,
+        domain_margins: DomainMargins | None = None,
         overwrite: bool = False,
     ) -> dict[str, object]:
-        """Write a complete, valid input file for a fire in a rectangular room.
+        """Write a complete, valid input file for a fire in a rectangular room or outdoors.
 
         The fire is a burner (`fire`), burning vehicles (`vehicles`), or both.
         The room spans x from 0 to length, y from 0 to width, z from 0 (floor) to
@@ -63,6 +68,10 @@ def register_builder_tools(
         burner and openings to the grid and sets HRRPUA so the HRR is exactly
         `hrr_kw`, and gives t² growth its standard coefficient. Vehicles burn
         with a published car fire curve (see fds_get_guide topic vehicle_fires).
+        With `outdoor`, the room becomes an open-air domain: every boundary but
+        the ground is open, an optional `wind` blows through it, and
+        `domain_check` compares the room left around each fire with multiples of
+        its flame height, suggesting a larger domain when it is short.
         Then check the file with
         fds_summarize_input (D*/dx), change details with fds_edit_input, and run
         it with fds_run_simulation.
@@ -110,6 +119,21 @@ def register_builder_tools(
                 height), "x" or "y" a vertical plane across the room.
             meshes: meshes along x (1 to 64), for MPI runs.
             ambient_temperature: in °C.
+            outdoor: true for an open-air domain (no walls, no ceiling; openings
+                not allowed).
+            wind: with outdoor, `speed_m_s` (0 to 50), `direction_deg` the
+                direction the wind comes from (FDS convention, default 270: from
+                -x, blowing towards +x; 180 blows towards +y), `profile`
+                "uniform" (default, same speed at every height) or "atmospheric"
+                (Monin-Obukhov: speed given at `reference_height_m`, default 10,
+                over ground of `roughness_m`, default 0.03, and
+                `obukhov_length_m`, default 100000 for a neutral atmosphere,
+                negative unstable, positive stable).
+            domain_margins: with outdoor, room to leave between each fire and
+                the domain sides, in flame heights (Heskestad): `upwind` (default
+                1), `lateral` (2), `downwind` (5), domain `height` (3), and
+                `downwind_angle_deg` (60) within which a side counts as downwind
+                or upwind. Project defaults, not from a standard.
             overwrite: true to replace an existing file (kept as NAME.fds.bak).
 
         Returns:
@@ -117,7 +141,9 @@ def register_builder_tools(
             `cell_sizes_m`, `burner` (XB, area, HRRPUA; null without `fire`),
             `growth_time_s` (time to the peak HRR, null if steady), `vehicles`
             (ID, XB, HRRPUA, peak, curve end, total energy, HF in kg), `notes`
-            (adjustments made) and `validation`.
+            (adjustments made, domain too small), `validation`, and for an outdoor
+            case `domain_check` (flame heights, room available and needed per
+            side, suggested room and shift, margins used) and `assumptions`.
         """
         target = writable_input(paths, manager, path)
         chid = chid_of(target)
@@ -139,13 +165,16 @@ def register_builder_tools(
             devices=list(devices or []),
             slices=list(slices or []),
             vehicles=list(vehicles or []),
+            outdoor=outdoor,
+            wind=wind,
+            margins=domain_margins or DomainMargins(),
         )
         try:
             built = build_room_case(case)
             backup = write_input(target, built.text, overwrite)
         except (CaseError, InputEditError, FilesError) as error:
             raise ToolError(str(error)) from error
-        return {
+        report: dict[str, object] = {
             "path": paths.display(target),
             "chid": chid,
             "backup": backup,
@@ -160,6 +189,10 @@ def register_builder_tools(
             "notes": built.notes,
             "validation": validation_report(target),
         }
+        if built.domain_check is not None:
+            report["domain_check"] = built.domain_check
+            report["assumptions"] = list(OUTDOOR_ASSUMPTIONS)
+        return report
 
 
 def _burner_report(

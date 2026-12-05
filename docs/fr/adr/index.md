@@ -24,3 +24,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0020 – Calculs distants par SSH (Slurm ou direct)](0020-remote-runs-over-ssh.md)
 - [ADR 0021 – Feux de véhicules issus de sources publiques](0021-vehicle-design-fires.md)
 - [ADR 0022 – Critères de tenabilité et ASET](0022-tenability-and-aset.md)
+- [ADR 0023 – Domaines en plein air et vent dans le constructeur de cas](0023-open-air-domains-and-wind.md)
