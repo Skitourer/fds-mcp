@@ -22,6 +22,10 @@ uv run poe docs      # build this site (English and French) in strict mode
   `fdsinit`). In CI they run in the
   `FDS (Linux)` job, inside the `openbcl/fds` Docker image
   ([ADR 0005](adr/0005-real-fds-in-ci-with-docker.md)).
+- Remote run tests (`slurm` marker) need a Slurm cluster reached over SSH, set with
+  the `FDS_MCP_REMOTE_*` variables; they are skipped otherwise. In CI the
+  `Remote runs (Slurm)` job starts the single-node cluster of `ci/slurm`
+  ([ADR 0027](adr/0027-remote-runs-against-a-slurm-container.md)).
 - Test data come from the FDS verification and validation cases (NIST, public domain);
   see `tests/data/README.md`.
 - New FDS release: `uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z`.

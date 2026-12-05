@@ -22,6 +22,10 @@ uv run poe docs      # construit ce site (anglais et français) en mode strict
   terminal où `fds` fonctionne (après `fdsinit`). En CI,
   ils tournent dans le job `FDS (Linux)`, dans l'image Docker `openbcl/fds`
   ([ADR 0005](adr/0005-real-fds-in-ci-with-docker.md)).
+- Les tests de calcul distant (marqueur `slurm`) demandent un cluster Slurm joignable
+  en SSH, réglé par les variables `FDS_MCP_REMOTE_*` ; ils sont ignorés sinon. En CI,
+  le job `Remote runs (Slurm)` démarre le cluster à un nœud de `ci/slurm`
+  ([ADR 0027](adr/0027-remote-runs-against-a-slurm-container.md)).
 - Les données de test proviennent des cas de vérification et de validation de FDS
   (NIST, domaine public) ; voir `tests/data/README.md`.
 - Nouvelle version de FDS :

@@ -79,10 +79,12 @@ la comparer avec `fds_compare_results`.
 
 ## Calculs distants
 
-!!! warning "Expérimental"
-    Les calculs distants ne sont testés que sur un cluster simulé, pas encore sur un
-    vrai. Si vous les utilisez, signalez dans une issue la configuration de votre
-    cluster (ordonnanceur, lanceur MPI, mode de connexion) et ce qui a marché ou non.
+!!! note "Testé sur un cluster Slurm à un nœud"
+    Chaque modification est testée sur un vrai cluster Slurm à un nœud, dans un
+    conteneur (vrais `ssh`, `scp`, `sbatch`, `squeue`, `scancel` ;
+    [ADR 0027](adr/0027-remote-runs-against-a-slurm-container.md)), pas sur un cluster
+    de production. Si vous en utilisez un, signalez dans une issue sa configuration
+    (ordonnanceur, lanceur MPI, mode de connexion) et ce qui a marché ou non.
 
 Les gros cas peuvent tourner sur un serveur de calcul (un cluster HPC avec Slurm, ou une
 grosse machine atteinte en SSH) plutôt que sur la machine du serveur MCP. La cible se

@@ -47,6 +47,48 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest -m fds -p no:cacheprovider -rs
 
+  remote:
+    name: Remote runs (Slurm)
+    runs-on: ubuntu-latest
+    # Single-node Slurm cluster with sshd and FDS in a container; the key is made in
+    # the job and thrown away (docs/en/adr/0027-remote-runs-against-a-slurm-container.md).
+    env:
+      SLURM_REQUIRED: "1"
+      FDS_MCP_REMOTE_HOST: fds@localhost
+      FDS_MCP_REMOTE_DIR: /home/fds/runs
+      FDS_MCP_REMOTE_SETUP: source /etc/profile.d/fds.sh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - name: Start the Slurm container
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/keys/id_ed25519"
+          cp "$RUNNER_TEMP/keys/id_ed25519.pub" "$RUNNER_TEMP/keys/authorized_keys"
+          docker build -t fds-slurm ci/slurm
+          # Privileged with its own cgroup namespace: slurmd manages cgroups (ci/slurm).
+          docker run -d --name slurm --hostname slurm --privileged --cgroupns=private \
+            -p 127.0.0.1:2222:22 \
+            -v "$RUNNER_TEMP/keys/authorized_keys:/keys/authorized_keys:ro" fds-slurm
+          options="-i $RUNNER_TEMP/keys/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+          echo "FDS_MCP_SSH=ssh -p 2222 $options" >> "$GITHUB_ENV"
+          echo "FDS_MCP_SCP=scp -P 2222 $options" >> "$GITHUB_ENV"
+          for _ in $(seq 60); do
+            if ssh -p 2222 $options -o BatchMode=yes fds@localhost sinfo -h -o %T 2>/dev/null | grep -q idle; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs slurm
+          exit 1
+      - run: uv run pytest -m slurm -p no:cacheprovider -rs
+      - name: Slurm logs
+        if: failure()
+        run: |
+          docker logs slurm || true
+          docker exec slurm tail -n 50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
+
   docs:
     name: Docs
     runs-on: ubuntu-latest

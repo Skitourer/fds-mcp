@@ -69,10 +69,11 @@ once and compared with `fds_compare_results` once done.
 
 ## Remote runs
 
-!!! warning "Experimental"
-    Remote runs are tested against a simulated cluster only, not yet on a real one.
-    If you use them, please report your cluster's setup (scheduler, launcher, login
-    method) and what worked or failed in an issue.
+!!! note "Tested on a single-node Slurm cluster"
+    Each change is tested against a real single-node Slurm cluster in a container
+    (real `ssh`, `scp`, `sbatch`, `squeue`, `scancel`; [ADR 0027](adr/0027-remote-runs-against-a-slurm-container.md)),
+    not on a production cluster. If you use one, please report its setup (scheduler,
+    launcher, login method) and what worked or failed in an issue.
 
 Large cases can run on a compute server (an HPC cluster with Slurm, or a big machine
 reached over SSH) instead of the machine of the MCP server. The target is configured on

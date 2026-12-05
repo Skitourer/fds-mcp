@@ -24,7 +24,8 @@
   calculs distants ; les sorties sont copiées, ce qui prend du temps pour les gros
   fichiers de coupes ; le dossier distant est conservé (les fichiers de reprise y
   restent). Les tests utilisent un faux cluster en Python et, sous Linux, un faux `ssh`
-  qui exécute les commandes avec bash ; un vrai cluster se teste à la main.
+  qui exécute les commandes avec bash ; un conteneur Slurm teste les vraies
+  commandes (ADR 0027).
 - Rejeté : Paramiko ou AsyncSSH (une dépendance, alors que le client du système gère
   déjà clés, agents, rebonds et `~/.ssh/config`) ; un système de fichiers partagé
   seulement (pas disponible partout) ; PBS et LSF maintenant (aucun utilisateur pour

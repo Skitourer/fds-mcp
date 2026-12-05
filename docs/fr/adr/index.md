@@ -28,3 +28,4 @@ Décisions d'architecture : contexte, décision, conséquences et alternatives �
 - [ADR 0024 – Distances d'effets à partir de capteurs cibles](0024-effect-distances.md)
 - [ADR 0025 – Détection, sprinklers et désenfumage dans le constructeur de cas](0025-detection-sprinklers-and-smoke-control.md)
 - [ADR 0026 – Propagation entre véhicules et accélérateurs](0026-fire-spread-and-jet-fans.md)
+- [ADR 0027 – Calculs distants testés sur un conteneur Slurm](0027-remote-runs-against-a-slurm-container.md)

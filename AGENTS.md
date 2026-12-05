@@ -285,6 +285,7 @@ FDS_MCP_TOKEN=... uv run fds-mcp --http --workspace DIR   # HTTP server on 127.0
 uv run mcp dev src/fds_mcp/server.py   # MCP Inspector on the working copy
 uv run poe check             # lint + format check + pyright + tests (same as CI)
 uv run pytest -m fds         # tests that run a real FDS (FDS_EXECUTABLE or fds on PATH)
+uv run pytest -m slurm       # remote runs on a Slurm cluster (FDS_MCP_REMOTE_*, ci/slurm)
 uv run poe format            # format
 uv build                     # wheel + sdist (published by .github/workflows/publish.yml)
 uv run python scripts/extract_namelists.py <fds>/Source FDS-x.y.z   # refresh reference

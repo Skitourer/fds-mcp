@@ -243,15 +243,25 @@ def state_command(settings: RemoteSettings, job_id: str) -> str:
     """Ask the scheduler about a job."""
     job = _job_id(job_id)
     if settings.scheduler == "slurm":
-        return f"squeue -h -j {job} -o %T"
+        # squeue exits with an error for a job it has already forgotten (MinJobAge,
+        # 300 s by default): the message is parsed instead of failing the call.
+        return f"squeue -h -j {job} -o %T 2>&1 || true"
     return f"kill -0 {job} 2>/dev/null && echo RUNNING || echo ENDED"
 
 
 def parse_state(output: str) -> RemoteState:
     """Pending, running or ended, from ``squeue -h -o %T`` or the PID check.
 
-    A job no longer listed by ``squeue`` has ended.
+    A job no longer listed by ``squeue``, or that it no longer knows, has ended; any
+    other squeue error (controller down) is raised rather than read as an end.
     """
+    text = output.lower()
+    if "invalid job id" in text:
+        return "ended"
+    if "error" in text:
+        raise RemoteError(
+            f"the scheduler did not answer: {output.strip()[:200]}. Try again later."
+        )
     words = output.split()
     word = words[0].upper() if words else ""
     if not word or word in SLURM_ENDED or word == "ENDED":

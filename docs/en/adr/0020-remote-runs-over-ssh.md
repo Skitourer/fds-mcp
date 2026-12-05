@@ -22,7 +22,8 @@
 - Consequences: results, charts and reports work unchanged on remote runs; outputs are
   copied, which takes time for large slice files; the remote folder is kept (restart
   files stay there). Tests use a fake cluster in Python and, on Linux, a fake `ssh`
-  running commands with bash; a real cluster is tested by hand.
+  running commands with bash; a Slurm container tests the real commands
+  (ADR 0027).
 - Rejected: Paramiko or AsyncSSH (a dependency, and the system client already handles
   keys, agents, jump hosts and `~/.ssh/config`); a shared file system only (not
   available everywhere); PBS and LSF now (no user yet, the scheduler commands are

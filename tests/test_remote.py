@@ -161,7 +161,7 @@ def test_commands() -> None:
     assert submit_command(DIRECT, "/s/a", "room") == (
         "cd /s/a && nohup bash room.job.sh > room.log 2>&1 < /dev/null & echo $!"
     )
-    assert state_command(SLURM, "42") == "squeue -h -j 42 -o %T"
+    assert state_command(SLURM, "42") == "squeue -h -j 42 -o %T 2>&1 || true"
     assert state_command(DIRECT, "42").startswith("kill -0 42")
     assert cancel_command(SLURM, "42") == "scancel 42"
     assert cancel_command(DIRECT, "42") == "kill 42"
@@ -183,6 +183,9 @@ def test_job_id_and_state_parsing() -> None:
     assert parse_state("COMPLETING\n") == "running"
     assert parse_state("TIMEOUT\n") == "ended"
     assert parse_state("") == "ended"
+    assert parse_state("slurm_load_jobs error: Invalid job id specified\n") == "ended"
+    with pytest.raises(RemoteError, match="did not answer"):
+        parse_state("slurm_load_jobs error: Unable to contact slurm controller\n")
     assert parse_state("ENDED\n") == "ended"
 
 
