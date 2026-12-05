@@ -14,6 +14,7 @@ GuideTopic = Literal[
     "common_errors",
     "outputs",
     "vehicle_fires",
+    "tenability",
 ]
 GUIDE_TOPICS: tuple[str, ...] = get_args(GuideTopic)
 
